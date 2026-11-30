@@ -1,7 +1,7 @@
 """Arrancar el juego a traves de Steam y entrar directo al servidor.
 
 La entrada directa la hace el mod SW_AutologinLauncher (pack Nucleo): el launcher deja en
-Zomboid/Lua/SWLauncher_connect.txt un aviso de UN SOLO USO que caduca a los 2 minutos, con el
+Zomboid/Lua/SWLauncher_connect.txt un aviso de UN SOLO USO que caduca a los 15 minutos, con el
 servidor y la cuenta de ESTE jugador; el mod lo lee en el menu principal, lo vacia y conecta.
 Sin +connect: esa ruta abre la ventana de usuario y contrasena del juego.
 """
@@ -14,7 +14,7 @@ import threading
 import time
 
 TICKET_NAME = "SWLauncher_connect.txt"
-TICKET_TTL_S = 180
+TICKET_TTL_S = 900
 AUTOLOGIN_MOD = "SW_AutologinLauncher"
 
 
