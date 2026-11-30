@@ -17,11 +17,9 @@
 <p align="center"><img src="docs/img/inicio_listo.png" width="820" alt="Pantalla de inicio"></p>
 
 <p align="center">
-  <img src="docs/img/animacion_1.png" width="200" alt="El zombi arregla el logo">
-  <img src="docs/img/animacion_2.png" width="200" alt="Encaja las piezas">
-  <img src="docs/img/animacion_3.png" width="200" alt="El logo brilla">
-  <img src="docs/img/animacion_4.png" width="200" alt="Y se lo come">
-  <br><i>Mientras esperas, nuestro zombi obrero arregla el logo… y luego se lo come.</i>
+  <img src="docs/img/instalacion.png" width="404" alt="Instalación">
+  <img src="docs/img/servidor.png" width="404" alt="Servidor">
+  <br><i>Mientras instala, nuestro zombi obrero trabaja… y en «Servidor» tienes la historia de Spanish World.</i>
 </p>
 
 ---
@@ -34,8 +32,9 @@
 | 🧠 **Memoria RAM** | Mira tu equipo (procesador, gráfica, RAM) y le da al juego la memoria justa. |
 | 📦 **Mods del servidor** | Abre la colección de Steam, espera a que se descargue todo y deja los mods en el orden del servidor. |
 | ✅ **Mods Java** | Aprueba en ZombieBuddy los mods Java de la colección, para que no te pregunte nada al entrar. |
-| 🎵 **Música** | Banda sonora chiptune original, con botón para silenciarla. |
-| ▶️ **JUGAR** | Guarda tu usuario y abre el juego conectando directamente al servidor. |
+| 🎵 **Música** | Banda sonora synthwave pixel original, con botón para silenciarla. |
+| 🌍 **Servidor** | Estado en directo (en línea y jugadores) y la historia de Spanish World con sus imágenes. |
+| ▶️ **JUGAR** | Abre el juego y **entra directamente** al servidor con tu cuenta, sin escribir nada. |
 | 🛠️ **Reparar** | Revisa tu instalación, arregla lo que falle y te dice qué pasaba. |
 | 📨 **Soporte** | Con un clic prepara los archivos que nos tienes que pasar por Discord si algo falla. |
 
@@ -89,7 +88,9 @@ El launcher va paso a paso y te enseña en qué está:
 <p align="center"><img src="docs/img/coleccion.png" width="720" alt="Suscribirse a la colección"></p>
 
 ### 5. Pulsa JUGAR
-Se abre Project Zomboid y te conecta a **spanishworld.ddns.net**. Si el juego te enseña la ventana de conexión con tus datos ya puestos, solo tienes que pulsar **Conectar**.
+Se abre Project Zomboid y **entra solo** en **spanishworld.ddns.net** con tu cuenta (lo hace el mod `SW_AutologinLauncher` del pack Núcleo, solo cuando lo pide el launcher).
+
+> ¿Te equivocaste de contraseña y ya entraste al servidor? Pide en Discord que te la cambien.
 
 ## Si algo no funciona
 
