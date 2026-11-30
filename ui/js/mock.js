@@ -112,7 +112,7 @@
     get_repair: async () => JSON.parse(JSON.stringify(st.repair)),
     collect_support_files: async () => {
       await wait(600);
-      return { ok: true, folder: 'C:\\Users\\Jugador\\Documents\\SpanishWorld Launcher\\Soporte\\2026-11-30_10-00-00',
+      return { ok: true, folder: 'C:\\Users\\Jugador\\SpanishWorld Launcher\\Soporte\\2026-11-30_10-00-00',
         files: ['console.txt', 'DebugLog-2026-11-30.txt', 'ProjectZomboid64.json', 'default.txt', 'informe_launcher.txt'] };
     },
     open_folder: async () => ({ ok: true }),
