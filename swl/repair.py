@@ -128,13 +128,18 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
     if ws:
         dirs = {w: s.path for w, s in ws.items() if s.path}
         jars = approvals.collect_jars(dirs, set(cfg["zombiebuddy"]["workshop_ids"]))
-        p = approvals.plan(jars)
+        p = approvals.plan(jars, cfg.get("approved_jars", {}))
         n = approvals.apply(p, bk, flip_denied=True)
         if n:
             add("Aprobaciones de ZombieBuddy", "fixed",
                 f"{len(p.to_add)} aprobadas y {len(p.denied)} que habías denegado, corregidas.")
         else:
             add("Aprobaciones de ZombieBuddy", "ok", f"{p.already} mods Java aprobados.")
+        if p.unverified:
+            add("Mods Java sin verificar", "error",
+                f"{len(p.unverified)} mods Java han cambiado y aún no los ha validado el equipo de "
+                f"Spanish World ({', '.join(j.mod_id for j in p.unverified[:4])}). No se aprueban solos: "
+                "ZombieBuddy te preguntará al abrir el juego. Si dudas, pregunta en Discord antes de aceptar.")
 
     mods = cfg.get("server_mods") or []
     if mods:
@@ -145,7 +150,7 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
 
     st = account.load_settings()
     srv = cfg["server"]
-    user, h = st.get("username"), st.get("pwd_hash")
+    user, h = st.get("username"), account.get_pwd_hash(st)
     if user and h:
         if account.game_account_present(srv["host"], int(srv["port"]), user):
             add("Cuenta", "ok", f"Usuario {user} guardado.")

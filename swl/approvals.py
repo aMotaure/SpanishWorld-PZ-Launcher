@@ -87,24 +87,36 @@ class ApprovalPlan:
     to_add: list[JarEntry]
     denied: list[JarEntry]  # el jugador los denego antes
     already: int
+    unverified: list[JarEntry]  # su hash no esta en la lista blanca firmada: ZombieBuddy preguntara
 
 
-def plan(jars: list[JarEntry], path: str | None = None) -> ApprovalPlan:
+def allowlisted(j: JarEntry, allow: dict) -> bool:
+    entry = allow.get(j.mod_id)
+    return isinstance(entry, dict) and str(entry.get("workshop_id")) == j.workshop_id \
+        and j.jar_hash in entry.get("sha256", [])
+
+
+def plan(jars: list[JarEntry], allow: dict, path: str | None = None) -> ApprovalPlan:
+    """Solo se preaprueban jar cuyo (mod, workshop, sha256) esta en la lista blanca FIRMADA."""
     data = _load(path or approvals_path())
     known: dict[tuple[str, str], bool] = {}
     for e in data["mods"]:
         if isinstance(e, dict):
             known[(str(e.get("id")), str(e.get("jar_hash")))] = bool(e.get("decision"))
-    add, denied, already = [], [], 0
+    add, denied, already, unverified = [], [], 0, []
     for j in jars:
         d = known.get((j.mod_id, j.jar_hash))
+        if d is True:
+            already += 1
+            continue
+        if not allowlisted(j, allow):
+            unverified.append(j)
+            continue
         if d is None:
             add.append(j)
-        elif d is False:
-            denied.append(j)
         else:
-            already += 1
-    return ApprovalPlan(add, denied, already)
+            denied.append(j)
+    return ApprovalPlan(add, denied, already, unverified)
 
 
 def apply(p: ApprovalPlan, backup: BackupSession, flip_denied: bool, path: str | None = None) -> int:

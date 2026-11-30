@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import os
+import re
 import sys
 import threading
 import traceback
@@ -11,10 +12,17 @@ import webbrowser
 
 import webview
 
-from swl import (__version__, account, collection, config, flow, launch, modorder, ram, repair, steam,
-                 support, system_info, zombiebuddy)
+from swl import (__version__, account, collection, config, flow, launch, modorder, ram, repair, serverquery,
+                 steam, support, system_info, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
+USERNAME_RE = re.compile(r"[A-Za-z0-9_.\- ]{1,32}")
+_CTRL = re.compile(r"[\x00-\x1f\x7f<>]")
+
+
+def clean(text: object, limit: int = 300) -> str:
+    """Texto de fuera (titulos del Workshop, errores, rutas) antes de mandarlo a la interfaz."""
+    return _CTRL.sub("", str(text))[:limit]
 
 
 def resource(*parts: str) -> str:
@@ -38,7 +46,12 @@ def write_log(line: str) -> None:
 
 class Api:
     def __init__(self) -> None:
-        self._cfg, self._cfg_origin = config.load()
+        st = account.load_settings()
+        self._cfg, self._cfg_origin = config.load(last_seen=int(st.get("config_seq", 0) or 0))
+        if int(self._cfg.get("sequence", 0)) > int(st.get("config_seq", 0) or 0):
+            st["config_seq"] = int(self._cfg["sequence"])
+            account.save_settings(st)
+        self._server_info: tuple[float, serverquery.ServerInfo | None] = (0.0, None)
         self._window: webview.Window | None = None
         self._lock = threading.Lock()
         self._sys: system_info.SystemInfo | None = None
@@ -81,7 +94,7 @@ class Api:
                 zs = zombiebuddy.status(game, libs, self._cfg)
                 zb_ok, zb_ver = zs.installed, zs.installed_version
             srv = self._cfg["server"]
-            has_account = bool(st.get("username") and st.get("pwd_hash"))
+            has_account = bool(st.get("username") and st.get("pwd_hash_dpapi"))
             mods_ok = bool(st.get("last_install_ok"))
             order_ok = modorder.matches(self._cfg.get("server_mods") or []) if self._cfg.get("server_mods") else True
             gpu = si.gpus[0] if si.gpus else None
@@ -107,16 +120,31 @@ class Api:
                         "current": cur, "max": plan.max_allowed_gb, "low_ram": plan.low_ram_warning},
                 "mods": {"total": self._progress["mods"]["total"], "done": self._progress["mods"]["done"]},
                 "account": {"username": st.get("username", ""), "remember": bool(st.get("remember", True)),
-                            "has_password": bool(st.get("pwd_hash"))},
+                            "has_password": bool(st.get("pwd_hash_dpapi"))},
                 "ready_to_play": bool(game and zb_ok and mods_ok and order_ok),
                 "has_account": has_account,
                 "install_running": self._progress["running"],
-                "server": {"name": srv["name"], "host": srv["host"], "port": srv["port"], "online": None},
+                "server": self._server_state(srv),
                 "links": self._cfg.get("links", {}),
             }
         except Exception as e:  # noqa: BLE001
             write_log("get_state: " + traceback.format_exc())
             return {"error": str(e)}
+
+    def _server_state(self, srv: dict) -> dict:
+        import time
+
+        ts, info = self._server_info
+        if time.monotonic() - ts > 30:
+            info = serverquery.query(srv["host"], int(srv["port"]), timeout=1.5)
+            self._server_info = (time.monotonic(), info)
+        expected = str(srv.get("steam_id") or "")
+        genuine = None if info is None or info.steam_id is None or not expected else str(info.steam_id) == expected
+        return {"name": srv["name"], "host": srv["host"], "port": srv["port"],
+                "online": None if info is None else True,
+                "players": None if info is None else info.players,
+                "max_players": None if info is None else info.max_players,
+                "verified": genuine}
 
     def set_language(self, lang: str) -> dict:
         st = account.load_settings()
@@ -126,17 +154,22 @@ class Api:
 
     # ---------- instalacion ----------
     def start_install(self, opts: dict | None = None) -> dict:
-        opts = opts or {}
+        opts = opts if isinstance(opts, dict) else {}
         with self._lock:
             if self._progress["running"]:
                 return {"ok": False, "error": "Ya hay una instalación en marcha."}
             plan = ram.recommend(self._system().ram_gb, self._cfg)
-            xms = int(opts.get("xms") or plan.xms_gb)
-            xmx = int(opts.get("xmx") or plan.xmx_gb)
+            try:
+                xms = int(opts.get("xms") or plan.xms_gb)
+                xmx = int(opts.get("xmx") or plan.xmx_gb)
+            except (TypeError, ValueError):
+                return {"ok": False, "error": "Valores de memoria no válidos."}
             err = ram.validate(xms, xmx, plan)
             if err:
                 return {"ok": False, "error": err}
-            game_dir = opts.get("game_dir") or account.load_settings().get("game_dir")
+            # La ruta NO se acepta desde la interfaz: o la detectada en Steam (None) o la elegida
+            # por el jugador en el dialogo nativo de choose_game_dir (guardada en settings).
+            game_dir = account.load_settings().get("game_dir")
             self._progress = self._empty_progress()
             self._progress["running"] = True
             self._confirmed = False
@@ -163,7 +196,7 @@ class Api:
             self._titles.update(collection.titles([w for w in missing if w not in self._titles]))
         with self._lock:
             self._progress["mods"] = {"done": done, "total": total,
-                                      "missing": [{"id": w, "name": self._titles.get(w, w)} for w in missing]}
+                                      "missing": [{"id": w, "name": clean(self._titles.get(w, w), 120)} for w in missing]}
             self._progress["waiting_subscription"] = bool(missing)
             self._progress["percent"] = int(100 * (1 + (done / total if total else 0)) / len(flow.STEPS))
 
@@ -212,16 +245,23 @@ class Api:
 
     # ---------- cuenta y jugar ----------
     def save_account(self, username: str, password: str, remember: bool = True) -> dict:
-        username = (username or "").strip()
+        if not isinstance(username, str) or not isinstance(password, str) or len(password) > 128:
+            return {"ok": False, "error": "Datos no válidos."}
+        username = username.strip()
+        if not USERNAME_RE.fullmatch(username):
+            return {"ok": False, "error": "El usuario solo puede tener letras, números, espacios, '_', '-' y '.', "
+                                          "hasta 32 caracteres."}
         st = account.load_settings()
-        if not password and st.get("username") == username and st.get("pwd_hash"):
-            pwd_hash = st["pwd_hash"]
+        old_hash = account.get_pwd_hash(st)
+        if not password and st.get("username") == username and old_hash:
+            pwd_hash = old_hash
         else:
             err = account.validate(username, password or "")
             if err:
                 return {"ok": False, "error": err}
             pwd_hash = account.pz_hash(password)
-        st.update({"username": username, "pwd_hash": pwd_hash, "remember": bool(remember)})
+        st.update({"username": username, "remember": bool(remember)})
+        account.set_pwd_hash(st, pwd_hash)
         account.save_settings(st)
         if steam.is_game_running():
             return {"ok": True, "warning": "Se aplicará la próxima vez que abras el juego desde el launcher."}
@@ -235,13 +275,21 @@ class Api:
 
     def play(self) -> dict:
         st = account.load_settings()
-        if not (st.get("username") and st.get("pwd_hash")):
+        pwd_hash = account.get_pwd_hash(st)
+        if not (st.get("username") and pwd_hash):
             return {"ok": False, "error": "need_account"}
         if steam.is_game_running():
             return {"ok": False, "error": "El juego ya está abierto."}
         srv = self._cfg["server"]
+        expected = str(srv.get("steam_id") or "")
+        if expected:
+            info = serverquery.query(srv["host"], int(srv["port"]))
+            if info is not None and info.steam_id is not None and str(info.steam_id) != expected:
+                write_log(f"play: BLOQUEADO, SteamID del servidor {info.steam_id} != {expected}")
+                return {"ok": False, "error": "El servidor que responde en esa dirección NO es Spanish World "
+                                              "(identidad distinta). Por seguridad no se conecta. Avisa en Discord."}
         try:
-            account.write_game_account(srv["name"], srv["host"], int(srv["port"]), st["username"], st["pwd_hash"],
+            account.write_game_account(srv["name"], srv["host"], int(srv["port"]), st["username"], pwd_hash,
                                        bool(st.get("remember", True)))
             launch.play(steam.get_steam_path(), srv["host"], int(srv["port"]))
         except Exception as e:  # noqa: BLE001
@@ -264,7 +312,8 @@ class Api:
 
         def on_item(it: repair.Item) -> None:
             with self._lock:
-                self._repair["items"].append({"check": it.check, "status": it.status, "detail": it.detail})
+                self._repair["items"].append({"check": clean(it.check, 80), "status": it.status,
+                                              "detail": clean(it.detail, 400)})
 
         try:
             items = repair.run(self._cfg, st.get("xms"), st.get("xmx"), on_item)
@@ -311,16 +360,25 @@ class Api:
 
     # ---------- utilidades ----------
     def open_folder(self, path: str) -> dict:
-        if path and os.path.isdir(path):
-            os.startfile(path)  # type: ignore[attr-defined]
+        """Solo abre la carpeta de soporte (o dentro de ella): nada de rutas arbitrarias desde la interfaz."""
+        if not isinstance(path, str):
+            return {"ok": False}
+        root = os.path.normcase(os.path.realpath(support.support_root()))
+        real = os.path.normcase(os.path.realpath(path))
+        if (real == root or real.startswith(root + os.sep)) and os.path.isdir(real):
+            os.startfile(real)  # type: ignore[attr-defined]
             return {"ok": True}
+        write_log(f"open_folder: rechazada una ruta fuera de soporte ({clean(path, 120)})")
         return {"ok": False}
 
     def open_url(self, url: str) -> dict:
-        allowed = set(self._cfg.get("links", {}).values()) | {collection.page_url(self._cfg["collection_id"])}
-        if url in allowed or url.startswith(("https://steamcommunity.com/", "https://github.com/")):
+        """Solo URLs exactas de la configuracion firmada (redes y coleccion)."""
+        allowed = {u for u in self._cfg.get("links", {}).values() if isinstance(u, str) and u.startswith("https://")}
+        allowed.add(collection.page_url(self._cfg["collection_id"]))
+        if isinstance(url, str) and url in allowed:
             webbrowser.open(url)
             return {"ok": True}
+        write_log(f"open_url: rechazada ({clean(url, 120)})")
         return {"ok": False}
 
     def choose_game_dir(self) -> dict:

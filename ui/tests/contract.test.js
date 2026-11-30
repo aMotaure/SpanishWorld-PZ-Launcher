@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname, '..', 'mock_api.js'), 'utf8');
 const appSource = fs.readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
 const cssSource = fs.readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8');
+const htmlSource = fs.readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
 const sandbox = { window: {}, URLSearchParams, setTimeout, clearTimeout, Date, Promise, console };
 vm.runInNewContext(source, sandbox);
 const api = sandbox.window.launcherMock;
@@ -28,6 +29,20 @@ for (const language of ['es','en']) {
   assert.equal(state.server.port, 16261);
   assert.equal(state.system.disk_free_gb, 312);
   assert.equal(state.system.disk_total_gb, 1000);
+  assert.equal(state.system.cpu_cores, 16);
+  assert.equal(state.system.cpu_threads, 32);
+  assert.equal(state.game.path, 'D:\\SteamLibrary\\steamapps\\common\\ProjectZomboid');
+
+  // V9: a strict CSP and event binding keep backend-capable UI surfaces inert.
+  assert.match(htmlSource, /Content-Security-Policy/);
+  for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
+    assert.ok(htmlSource.includes(directive), `CSP lacks ${directive}`);
+  }
+  assert.doesNotMatch(htmlSource, /\son[a-z]+\s*=/i, 'index.html contains an inline event handler');
+  assert.doesNotMatch(appSource, /\.onclick\s*=/, 'use addEventListener, not onclick properties');
+  assert.doesNotMatch(appSource, /(?:eval|new\s+Function)\s*\(/, 'dynamic code execution is forbidden');
+  assert.doesNotMatch(appSource, /(?:innerHTML|outerHTML)\s*=\s*`[^`]*\$\{(?!\s*(?:esc|escapeHtml)\s*\()/s,
+    'template assigned to HTML contains an interpolation that is not visibly escaped');
 
   assert.match(cssSource, /grid-template-rows:\s*184px 94px 248px/);
   assert.match(cssSource, /\.home-dashboard[^}]*gap:\s*12px/);
@@ -80,7 +95,9 @@ for (const language of ['es','en']) {
   assert.match(appSource, /imageSmoothingEnabled\s*=\s*false/);
   assert.match(appSource, /requestAnimationFrame/);
   assert.match(appSource, /logo_512\.png/);
-  assert.match(appSource, /zombi-obrero\.png/);
+  assert.match(appSource, /zombi-obrero-8\.png/);
+  assert.match(appSource, /getImageData/);
+  assert.match(appSource, /destination-out/);
   assert.match(appSource, /screen.*server/s);
   assert.match(cssSource, /\.synth-grid/);
   assert.match(cssSource, /\.neon-panel/);
@@ -111,12 +128,16 @@ for (const language of ['es','en']) {
   assert.deepEqual(Array.from(progress.steps, s => s.key),
     ['checks','collection','zombiebuddy','ram','approvals','modorder','account','verify']);
   for (const key of ['running','finished','ok','error','failed_step','percent','waiting_subscription','mods','log']) assert.ok(key in progress);
+  const hostileNames = progress.mods.missing.map(mod => mod.name);
+  assert.ok(hostileNames.includes('<img src=x onerror=alert(1)>'));
+  assert.ok(hostileNames.includes('\"><script>alert(2)</script>'));
 
   assert.equal((await api.confirm_subscribed()).ok, true);
   assert.equal((await api.save_account('Survivor','secret',true)).ok, true);
   assert.equal((await api.start_repair()).ok, true);
   await new Promise(resolve => setTimeout(resolve, 1700));
   const repair = await api.get_repair();
+  assert.equal(repair.items.length, 11);
   assert.ok(Array.isArray(repair.items));
   assert.ok(['ok','fixed','error'].includes(repair.items[0].status));
 

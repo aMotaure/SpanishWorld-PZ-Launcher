@@ -109,9 +109,13 @@ def _approvals(ctx: Context, bk: BackupSession) -> None:
     status = steam.workshop_status(ctx.libs, ctx.ids)
     dirs = {w: s.path for w, s in status.items() if s.path}
     jars = approvals.collect_jars(dirs, set(ctx.cfg["zombiebuddy"]["workshop_ids"]))
-    p = approvals.plan(jars)
+    p = approvals.plan(jars, ctx.cfg.get("approved_jars", {}))
     n = approvals.apply(p, bk, flip_denied=False)
-    ctx.log.append(f"aprobaciones: {n} nuevas, {p.already} ya estaban")
+    msg = f"aprobaciones: {n} nuevas, {p.already} ya estaban"
+    if p.unverified:
+        msg += (f"; {len(p.unverified)} sin verificar (" + ", ".join(j.mod_id for j in p.unverified[:5])
+                + "): ZombieBuddy te preguntara al abrir el juego")
+    ctx.log.append(msg)
 
 
 def _modorder(ctx: Context, bk: BackupSession) -> None:
@@ -127,7 +131,7 @@ def _account(ctx: Context) -> None:
     from . import account
 
     st = account.load_settings()
-    user, h = st.get("username"), st.get("pwd_hash")
+    user, h = st.get("username"), account.get_pwd_hash(st)
     if not (user and h):
         ctx.log.append("cuenta: pendiente (se pide en la pestaña Cuenta antes de jugar)")
         return

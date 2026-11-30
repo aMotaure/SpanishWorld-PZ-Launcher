@@ -50,7 +50,7 @@ def status() -> int:
 
     dirs = {w: it.path for w, it in ws.items() if it.path}
     jars = approvals.collect_jars(dirs, set(cfg["zombiebuddy"]["workshop_ids"]))
-    ap = approvals.plan(jars)
+    ap = approvals.plan(jars, cfg.get("approved_jars", {}))
     print(f"Aprobaciones ZB: {len(jars)} jar | ya aprobados {ap.already} | faltan {len(ap.to_add)}"
           f" | denegados {len(ap.denied)}")
     for j in ap.to_add:

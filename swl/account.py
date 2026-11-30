@@ -83,6 +83,26 @@ def save_settings(data: dict) -> None:
     os.replace(tmp, path)
 
 
+def get_pwd_hash(st: dict) -> str | None:
+    """El hash da acceso a la cuenta tal cual (el juego lo manda al servidor): se guarda con DPAPI."""
+    tok = st.get("pwd_hash_dpapi")
+    if not tok:
+        return None
+    try:
+        from . import dpapi
+
+        return dpapi.unprotect(tok).decode("ascii")
+    except (OSError, ValueError):
+        return None
+
+
+def set_pwd_hash(st: dict, pwd_hash: str) -> None:
+    from . import dpapi
+
+    st["pwd_hash_dpapi"] = dpapi.protect(pwd_hash.encode("ascii"))
+    st.pop("pwd_hash", None)
+
+
 def validate(username: str, password: str) -> str | None:
     if not username.strip():
         return "Escribe un nombre de usuario."

@@ -1,38 +1,102 @@
-"""Configuracion: la copia incluida en el launcher y, si hay red, la publicada en GitHub."""
+"""Configuracion firmada: la incluida en el .exe y, si es valida y mas nueva, la de GitHub.
+
+Reglas (fail closed):
+- Solo se acepta una configuracion con firma Ed25519 valida (swl/trust.py).
+- La remota se acepta solo si su "sequence" es >= la incluida y >= la ultima aceptada en
+  este PC (anti-rollback: no se puede reenviar una configuracion antigua firmada).
+- Se validan los campos criticos (host, puerto, ids) antes de usarla.
+"""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import urllib.request
 
+from . import trust
+
 USER_AGENT = "SpanishWorldLauncher"
+MAX_BYTES = 512 * 1024
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+def _base() -> str:
+    return getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def bundled_path() -> str:
-    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    return os.path.join(base, "launcher_config.json")
+    return os.path.join(_base(), "launcher_config.json")
+
+
+def validate(cfg: dict) -> None:
+    def need(cond: bool, what: str) -> None:
+        if not cond:
+            raise ConfigError(f"configuracion invalida: {what}")
+
+    need(isinstance(cfg, dict), "no es un objeto")
+    need(re.fullmatch(r"\d{6,12}", str(cfg.get("collection_id", ""))) is not None, "collection_id")
+    srv = cfg.get("server", {})
+    need(re.fullmatch(r"[A-Za-z0-9.-]{3,253}", str(srv.get("host", ""))) is not None, "server.host")
+    need(isinstance(srv.get("port"), int) and 1 <= srv["port"] <= 65535, "server.port")
+    zb = cfg.get("zombiebuddy", {})
+    need(all(re.fullmatch(r"\d{6,12}", str(w)) for w in zb.get("workshop_ids", [])), "zombiebuddy.workshop_ids")
+    need(zb.get("files") == ["zbNative.dll", "ZombieBuddy.jar"], "zombiebuddy.files")
+    need(zb.get("launch_arg") == "-agentlib:zbNative", "zombiebuddy.launch_arg")
+    need(isinstance(cfg.get("sequence"), int), "sequence")
+    for m in cfg.get("server_mods", []):
+        need(isinstance(m, str) and len(m) < 200 and not any(c in m for c in "\r\n{}"), "server_mods")
+    for mid, v in cfg.get("approved_jars", {}).items():
+        need(isinstance(v, dict) and all(re.fullmatch(r"[0-9a-f]{64}", h) for h in v.get("sha256", [])),
+             f"approved_jars.{mid}")
+    for k, url in cfg.get("links", {}).items():
+        need(isinstance(url, str) and url.startswith("https://"), f"links.{k}")
+
+
+def _parse_signed(data: bytes, sig: str, origin: str) -> dict:
+    if not trust.verify(data, sig):
+        raise ConfigError(f"firma no valida ({origin})")
+    cfg = json.loads(data.decode("utf-8"))
+    validate(cfg)
+    return cfg
 
 
 def load_bundled() -> dict:
-    with open(bundled_path(), encoding="utf-8") as f:
-        return json.load(f)
+    with open(bundled_path(), "rb") as f:
+        data = f.read()
+    with open(bundled_path() + ".sig", encoding="ascii") as f:
+        sig = f.read()
+    return _parse_signed(data, sig, "incluida")
 
 
-def load(allow_remote: bool = True) -> tuple[dict, str]:
-    """(config, origen). Usa la remota solo si es valida y de una version de formato conocida."""
+def _fetch(url: str) -> bytes:
+    if not url.startswith("https://raw.githubusercontent.com/"):
+        raise ConfigError("URL remota no permitida")
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=8) as r:
+        data = r.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise ConfigError("respuesta demasiado grande")
+    return data
+
+
+def load(allow_remote: bool = True, last_seen: int = 0) -> tuple[dict, str]:
+    """(config, origen). Origen: 'incluida' o 'remota'. Lanza ConfigError si la incluida no es valida."""
     cfg = load_bundled()
     url = cfg.get("remote_config_url")
     if not allow_remote or not url:
         return cfg, "incluida"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(req, timeout=8) as r:
-            remote = json.load(r)
-        if isinstance(remote, dict) and remote.get("config_version") == cfg.get("config_version") \
-                and remote.get("collection_id"):
+        data = _fetch(url)
+        sig = _fetch(url + ".sig").decode("ascii", errors="strict")
+        remote = _parse_signed(data, sig, "remota")
+        floor = max(int(cfg["sequence"]), int(last_seen or 0))
+        if remote.get("config_version") == cfg.get("config_version") and remote["sequence"] >= floor:
             return remote, "remota"
-    except (OSError, ValueError):
+    except (OSError, ValueError, ConfigError, UnicodeDecodeError):
         pass
     return cfg, "incluida"
