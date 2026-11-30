@@ -14,16 +14,16 @@
   function panel(cls,title,subtitle,icon,body){return `<section class="neon-panel ${cls}"><header class="panel-head"><i>${icons[icon]||icon}</i><div><h2>${title}</h2><p>${subtitle}</p></div><b>///</b></header><div class="panel-body">${body}</div></section>`}
   function renderChrome(){
     const items=['home','install','account','repair','support','server'];
-    $('#nav').innerHTML=items.map(k=>`<button data-view="${k}" class="${S.view===k?'active':''}" title="${tr('nav.'+k)}"><i>${icons[k]}</i><span>${tr('nav.'+k)}</span></button>`).join('');
+    $('#nav').innerHTML=items.map(k=>`<button data-view="${esc(k)}" class="${esc(S.view===k?'active':'')}" title="${esc(tr('nav.'+k))}"><i>${icons[k]||''}</i><span>${esc(tr('nav.'+k))}</span></button>`).join('');
     $$('#nav button').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
-    $('#lang-toggle').innerHTML=`<b class="${S.lang==='es'?'on':''}">ES</b><b class="${S.lang==='en'?'on':''}">EN</b>`;
+    $('#lang-toggle').innerHTML=`<b class="${esc(S.lang==='es'?'on':'')}">ES</b><b class="${esc(S.lang==='en'?'on':'')}">EN</b>`;
     $('#audio-toggle').textContent='◖';
     renderSocials();
   }
   function renderSocials(){
     if(!S.data)return;
     const short={discord:'D',youtube:'▶',instagram:'◎',tiktok:'♪'};
-    $('#socials').innerHTML=Object.entries(S.data.links).map(([n,u])=>`<button data-url="${esc(u)}" title="${n}">${short[n]}</button>`).join('');
+    $('#socials').innerHTML=Object.entries(S.data.links).map(([n,u])=>`<button data-url="${esc(u)}" title="${esc(n)}">${esc(short[n]||'')}</button>`).join('');
     $$('#socials button').forEach(b=>b.addEventListener('click',()=>call('open_url',b.dataset.url)));
   }
   function navigate(view){

@@ -53,6 +53,8 @@ Antes de cambiar cualquier fichero, el launcher guarda una copia de seguridad en
 ### 1. Descarga y abre el launcher
 Descarga `SpanishWorldLauncher.exe` desde **[Releases](../../releases/latest)** y ábrelo con doble clic.
 
+> 🔒 **Descárgalo solo de aquí.** Para comprobar que es el auténtico (huella SHA-256 y certificado de compilación en GitHub), mira **[SECURITY.md](SECURITY.md)**.
+
 > **¿Windows te muestra «Windows protegió tu PC»?** Sale porque el programa no está firmado (la firma cuesta dinero). Pulsa **Más información → Ejecutar de todas formas**. El código completo está en este repositorio, para que cualquiera pueda revisarlo.
 ### 2. Elige tu idioma
 Español o English. Puedes cambiarlo cuando quieras desde la barra de arriba.
@@ -120,6 +122,10 @@ Se abre Project Zomboid y te conecta a **spanishworld.ddns.net**. Si el juego te
 
 ---
 
+## Seguridad
+
+Configuración firmada (Ed25519) con anti-rollback, lista blanca firmada de mods Java, credenciales cifradas con DPAPI, verificación de la identidad del servidor, interfaz con CSP estricta y compilación certificada en GitHub Actions. Todos los detalles y qué NO puede proteger: **[SECURITY.md](SECURITY.md)**.
+
 ## Para desarrolladores
 
 ```
@@ -128,6 +134,7 @@ python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python -m swl status        # diagnóstico de solo lectura
 .venv\Scripts\python -m unittest discover -s tests
 build.bat                                 # genera dist\SpanishWorldLauncher.exe
+python toolsirma.py jars|firmar|comprobar  # configuración firmada (solo el mantenedor)
 ```
 
 - `app.py`: ventana pywebview y puente con la interfaz.
