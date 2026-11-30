@@ -54,6 +54,34 @@ def _last_console_problem() -> str | None:
     return None
 
 
+def _compat(order: list[str], infos: dict, add: Callable[[str, str, str], None]) -> None:
+    """Dependencias, incompatibles, version del juego y choques entre los mods activados."""
+    from . import modcheck
+
+    issues = modcheck.problems(order, infos)
+    serious = [i for i in issues if i.kind in ("dependencia", "incompatible")]
+    missing = [i.mod for i in issues if i.kind == "falta"]
+    version = [i for i in issues if i.kind == "version"]
+    if serious:
+        add("Compatibilidad de mods", "error",
+            "; ".join(i.detail for i in serious[:5]) + (f" (y {len(serious) - 5} más)" if len(serious) > 5 else ""))
+    else:
+        add("Compatibilidad de mods", "ok", "Sin dependencias que falten ni mods incompatibles activados a la vez.")
+    if version:
+        add("Versión de los mods", "error", "; ".join(i.detail for i in version[:5]))
+    if missing:
+        add("Mods sin descargar", "ok", f"{len(missing)} mods del servidor no están en tu PC "
+            f"({', '.join(missing[:4])}); el juego los descarga al entrar al servidor.")
+    files, lua = modcheck.overlaps(order, infos)
+    pairs = modcheck.overlap_summary(files)
+    if pairs:
+        top = "; ".join(f"{' / '.join(ms)}: {n} ficheros, gana {w}" for ms, n, w in pairs[:4])
+        add("Choques entre mods", "ok", f"{len(files)} ficheros que traen varios mods; el orden decide cuál gana. "
+            f"Los mayores: {top}. {len(lua)} funciones Lua definidas en varios mods.")
+    else:
+        add("Choques entre mods", "ok", "Ningún mod pisa ficheros de otro.")
+
+
 def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
         on_item: Callable[[Item], None] = lambda i: None) -> list[Item]:
     items: list[Item] = []
@@ -143,10 +171,15 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
 
     mods = cfg.get("server_mods") or []
     if mods:
-        if modorder.write(mods, bk):
+        order, cycle, infos = modorder.ordered(mods, cfg, libs)
+        if modorder.write(order, bk):
             add("Orden de mods", "fixed", "Mods del servidor puestos en su orden (tus mods extra se conservan).")
         else:
-            add("Orden de mods", "ok", "Igual que el servidor.")
+            add("Orden de mods", "ok", "En el orden correcto.")
+        if cycle:
+            add("Orden de mods", "error", "Reglas de orden contradictorias en: " + ", ".join(cycle[:6])
+                + ". Avisa en Discord.")
+        _compat(order, infos, add)
 
     st = account.load_settings()
     srv = cfg["server"]

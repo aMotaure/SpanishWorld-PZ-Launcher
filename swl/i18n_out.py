@@ -56,7 +56,28 @@ _EXACT: dict[str, str] = {
         "The server answering at that address is NOT Spanish World (different identity). For your safety the "
         "launcher will not connect. Please tell us on Discord.",
     "Comprobaciones previas": "Checks", "Cuenta del servidor": "Server account", "Verificacion final": "Final check",
+    "En el orden correcto.": "In the right order.",
+    "Compatibilidad de mods": "Mod compatibility", "Versión de los mods": "Mod versions",
+    "Mods sin descargar": "Mods not downloaded", "Choques entre mods": "Mod overlaps",
+    "Sin dependencias que falten ni mods incompatibles activados a la vez.":
+        "No missing dependencies and no incompatible mods enabled together.",
+    "Ningún mod pisa ficheros de otro.": "No mod overwrites another mod's files.",
 }
+
+# Frases de los avisos de compatibilidad (llevan ids de mods en medio).
+_PHRASES: list[tuple[str, str]] = [
+    (" necesita ", " needs "), ("descargado pero no activado", "downloaded but not enabled"),
+    ("sin descargar", "not downloaded"), (" es incompatible con ", " is incompatible with "),
+    (" es para el juego hasta ", " is for game versions up to "), (" o más nuevo", " or newer"),
+    (" y ", " and "), (" más)", " more)"),
+    ("Reglas de orden contradictorias en: ", "Contradictory order rules in: "), ("Avisa en Discord.", "Tell us on Discord."),
+    (" mods del servidor no están en tu PC ", " server mods are not on your PC "),
+    ("el juego los descarga al entrar al servidor.", "the game downloads them when joining the server."),
+    (" ficheros que traen varios mods; el orden decide cuál gana. Los mayores: ",
+     " files shipped by several mods; the load order decides which one wins. Biggest: "),
+    (" ficheros, gana ", " files, winner "), (" funciones Lua definidas en varios mods.", " Lua functions defined by several mods."),
+]
+_PHRASE_HINTS = ("necesita ", "incompatible con", "es para el juego", "Reglas de orden", "no están en tu PC", "ficheros que traen")
 
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [(re.compile(p), r) for p, r in [
     (r"^Faltan o se están actualizando (\d+) mods\. Se ha abierto la colección: pulsa 'Suscribirse a todo' y "
@@ -96,6 +117,10 @@ def to_en(text: str) -> str:
         return text
     if text in _EXACT:
         return _EXACT[text]
+    if any(h in text for h in _PHRASE_HINTS):
+        for es, en in _PHRASES:
+            text = text.replace(es, en)
+        return text
     # resumen compuesto: "1 problema arreglado. 2 cosas que..."
     parts = re.split(r"(?<=\.) (?=\d)", text)
     if len(parts) > 1:

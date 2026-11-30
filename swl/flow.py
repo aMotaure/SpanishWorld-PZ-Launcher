@@ -123,8 +123,10 @@ def _modorder(ctx: Context, bk: BackupSession) -> None:
     if not mods:
         ctx.log.append("orden de mods: sin lista en la configuración, no se toca")
         return
-    changed = modorder.write(mods, bk)
-    ctx.log.append(f"orden de mods: {len(modorder.normalize(mods))} mods" + ("" if changed else " (ya estaba)"))
+    order, cycle, _ = modorder.ordered(mods, ctx.cfg, ctx.libs)
+    changed = modorder.write(order, bk)
+    ctx.log.append(f"orden de mods: {len(order)} mods" + ("" if changed else " (ya estaba)")
+                   + (f"; reglas contradictorias en {', '.join(cycle[:5])}" if cycle else ""))
 
 
 def _account(ctx: Context) -> None:

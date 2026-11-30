@@ -104,6 +104,10 @@ def _workshop_root(lib: str) -> str:
     return os.path.join(lib, "steamapps", "workshop", "content", APP_ID)
 
 
+def workshop_roots(libs: list[str]) -> list[str]:
+    return [_workshop_root(lib) for lib in libs]
+
+
 def workshop_status(libs: list[str], ids: list[str]) -> dict[str, WorkshopItem]:
     """Estado de descarga de cada mod segun appworkshop_108600.acf de cada biblioteca.
 

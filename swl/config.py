@@ -50,6 +50,12 @@ def validate(cfg: dict) -> None:
     need(isinstance(cfg.get("sequence"), int), "sequence")
     for m in cfg.get("server_mods", []):
         need(isinstance(m, str) and len(m) < 200 and not any(c in m for c in "\r\n{}"), "server_mods")
+    rules = cfg.get("order_rules", {})
+    need(isinstance(rules, dict), "order_rules")
+    ok_id = lambda m: isinstance(m, str) and 0 < len(m) < 200 and not any(c in m for c in "\r\n{};")  # noqa: E731
+    need(all(isinstance(c, list) and all(ok_id(m) for m in c) for c in rules.get("chains", [])), "order_rules.chains")
+    need(all(isinstance(p, list) and len(p) == 2 and all(ok_id(m) for m in p) for p in rules.get("after", [])),
+         "order_rules.after")
     for mid, v in cfg.get("approved_jars", {}).items():
         need(isinstance(v, dict) and all(re.fullmatch(r"[0-9a-f]{64}", h) for h in v.get("sha256", [])),
              f"approved_jars.{mid}")

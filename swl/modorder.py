@@ -50,6 +50,26 @@ def merged(server_mods: list[str], current: list[str]) -> list[str]:
     return mods + extra
 
 
+def local_mod_dirs() -> list[str]:
+    """Carpetas que el juego carga antes que Steam: Zomboid/mods y el buzon Zomboid/Workshop/*/Contents/mods."""
+    zomboid = os.path.join(os.path.expanduser("~"), "Zomboid")
+    dirs = [os.path.join(zomboid, "mods")]
+    ws = os.path.join(zomboid, "Workshop")
+    if os.path.isdir(ws):
+        dirs += [os.path.join(ws, d, "Contents", "mods") for d in sorted(os.listdir(ws))]
+    return dirs
+
+
+def ordered(server_mods: list[str], cfg: dict, libs: list[str]) -> tuple[list[str], list[str], dict]:
+    """Lista del servidor ordenada con los mod.info descargados y las reglas firmadas.
+    Devuelve (orden, mods en ciclo, infos)."""
+    from . import modcheck, steam
+
+    infos = modcheck.scan(steam.workshop_roots(libs), local_mod_dirs())
+    order, cycle = modcheck.sort(normalize(server_mods), infos, modcheck.Rules.from_config(cfg))
+    return order, cycle, infos
+
+
 def matches(server_mods: list[str], path: str | None = None) -> bool:
     current = read_current(path)
     return current == merged(server_mods, current)
