@@ -57,7 +57,7 @@ window.I18N = {
     'sup.missingFile': 'No encontrado',
     'srvp.title': 'Spanish World', 'srvp.sub': 'El servidor, su historia y su gente', 'srvp.hint': 'Arrastra para mover · clic para verla entera', 'srvp.close': 'Clic o Esc para cerrar',
     'lore.title': 'Sobrevivir fue solo el principio',
-    'welcome.title': 'Bienvenido, superviviente', 'welcome.sub': 'Elige tu idioma. Después solo tendrás que pulsar un botón.',
+    'welcome.title': 'Bienvenido a Spanish World', 'welcome.sub': 'Elige tu idioma y entra. Nosotros preparamos todo; tú solo sobrevive.', 'welcome.enter': 'ENTRAR',
     'err.generic': 'Algo ha fallado. Prueba otra vez o usa Archivos para soporte.'
   },
   en: {
@@ -116,7 +116,7 @@ window.I18N = {
     'sup.missingFile': 'Not found',
     'srvp.title': 'Spanish World', 'srvp.sub': 'The server, its story and its people', 'srvp.hint': 'Drag to move · click to see it whole', 'srvp.close': 'Click or Esc to close',
     'lore.title': 'Surviving was only the beginning',
-    'welcome.title': 'Welcome, survivor', 'welcome.sub': 'Choose your language. Then you only need to press one button.',
+    'welcome.title': 'Welcome to Spanish World', 'welcome.sub': 'Choose your language and come in. We set everything up; you just survive.', 'welcome.enter': 'ENTER',
     'err.generic': 'Something went wrong. Try again or use Support files.'
   }
 };

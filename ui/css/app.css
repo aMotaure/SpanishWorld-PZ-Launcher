@@ -409,3 +409,13 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .lightbox__img { max-width: 1060px; max-height: 640px; object-fit: contain; border: 1.5px solid var(--cyan); border-radius: 8px;
   box-shadow: 0 0 24px rgba(43, 241, 254, .45); animation: rise .25s ease-out; }
 .lightbox__close { position: absolute; right: 18px; top: 14px; font: 700 12px "Outfit"; color: var(--txt2); }
+
+.overlay:has(.welcome) { background: radial-gradient(ellipse at 50% 38%, rgba(92, 19, 156, .3), rgba(5, 5, 14, .72) 60%, rgba(5, 5, 14, .35)), url("../assets/fondo.webp") center bottom / cover no-repeat; backdrop-filter: none; }
+.welcome__langs { display: flex; gap: 12px; margin: 4px 0 6px; }
+.welcome__lang { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 120px; height: 58px; border-radius: 10px;
+  background: rgba(7, 6, 19, .8); border: 1.5px solid rgba(124, 37, 195, .7); color: var(--txt2); transition: .15s; }
+.welcome__lang b { font: 700 20px "Outfit"; color: #fff; }
+.welcome__lang small { font-size: 11.5px; }
+.welcome__lang:hover { border-color: var(--cyan); }
+.welcome__lang.is-on { border-color: var(--cyan); box-shadow: 0 0 14px rgba(43, 241, 254, .55); background: linear-gradient(135deg, rgba(92, 19, 156, .6), rgba(124, 37, 195, .45)); }
+.welcome h1 { font-size: 26px; }
