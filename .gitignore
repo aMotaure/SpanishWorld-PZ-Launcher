@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+.venv/
+variante_*/
+design/codex_run*.log
+design/codex_last_message.md
+design/
+variante_*/
+ui/tests/launcher-1100x700.png

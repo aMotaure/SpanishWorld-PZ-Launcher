@@ -1,0 +1,62 @@
+"""Archivos para soporte: copia los logs del ultimo cierre a una carpeta del launcher."""
+
+from __future__ import annotations
+
+import datetime
+import glob
+import os
+import shutil
+import zipfile
+
+
+def support_root() -> str:
+    return os.path.join(os.path.expanduser("~"), "Documents", "SpanishWorld Launcher", "Soporte")
+
+
+def _newest(paths: list[str]) -> str | None:
+    paths = [p for p in paths if os.path.isfile(p)]
+    return max(paths, key=os.path.getmtime) if paths else None
+
+
+def candidate_files(game_dir: str | None) -> dict[str, str]:
+    """nombre en el paquete -> ruta real. Solo lo que existe."""
+    zomboid = os.path.join(os.path.expanduser("~"), "Zomboid")
+    found: dict[str, str] = {}
+    console = os.path.join(zomboid, "console.txt")
+    if os.path.isfile(console):
+        found["console.txt"] = console
+    debug = _newest(glob.glob(os.path.join(zomboid, "Logs", "*DebugLog*.txt"))
+                    + glob.glob(os.path.join(zomboid, "Logs", "*", "*DebugLog*.txt")))
+    if debug:
+        found[os.path.basename(debug)] = debug
+    hs_dirs = [zomboid] + ([game_dir] if game_dir else [])
+    hs = _newest([p for d in hs_dirs for p in glob.glob(os.path.join(d, "hs_err_pid*.log"))])
+    if hs:
+        found[os.path.basename(hs)] = hs
+    if game_dir:
+        js = os.path.join(game_dir, "ProjectZomboid64.json")
+        if os.path.isfile(js):
+            found["ProjectZomboid64.json"] = js
+    default_txt = os.path.join(zomboid, "mods", "default.txt")
+    if os.path.isfile(default_txt):
+        found["default.txt"] = default_txt
+    return found
+
+
+def build_package(game_dir: str | None, report_text: str = "") -> tuple[str, list[str]]:
+    """Crea Soporte/<fecha>/ con las copias y un .zip al lado. Devuelve (carpeta, ficheros)."""
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    folder = os.path.join(support_root(), stamp)
+    os.makedirs(folder, exist_ok=True)
+    copied: list[str] = []
+    for name, src in candidate_files(game_dir).items():
+        shutil.copy2(src, os.path.join(folder, name))
+        copied.append(name)
+    if report_text:
+        with open(os.path.join(folder, "informe_launcher.txt"), "w", encoding="utf-8") as f:
+            f.write(report_text)
+        copied.append("informe_launcher.txt")
+    with zipfile.ZipFile(folder + ".zip", "w", zipfile.ZIP_DEFLATED) as z:
+        for name in copied:
+            z.write(os.path.join(folder, name), name)
+    return folder, copied
