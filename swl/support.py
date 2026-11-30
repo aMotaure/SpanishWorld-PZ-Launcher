@@ -10,7 +10,8 @@ import zipfile
 
 
 def support_root() -> str:
-    return os.path.join(os.path.expanduser("~"), "Documents", "SpanishWorld Launcher", "Soporte")
+    # Fuera de Documentos: OneDrive y el acceso controlado a carpetas de Defender dan WinError 2 alli.
+    return os.path.join(os.path.expanduser("~"), "SpanishWorld Launcher", "Soporte")
 
 
 def _newest(paths: list[str]) -> str | None:
@@ -49,9 +50,15 @@ def build_package(game_dir: str | None, report_text: str = "") -> tuple[str, lis
     folder = os.path.join(support_root(), stamp)
     os.makedirs(folder, exist_ok=True)
     copied: list[str] = []
+    skipped: list[str] = []
     for name, src in candidate_files(game_dir).items():
-        shutil.copy2(src, os.path.join(folder, name))
-        copied.append(name)
+        try:
+            shutil.copy2(src, os.path.join(folder, name))
+            copied.append(name)
+        except OSError as exc:
+            skipped.append(f"{name}: {exc}")
+    if skipped:
+        report_text = (report_text + "\n\n" if report_text else "") + "No se pudieron copiar:\n" + "\n".join(skipped)
     if report_text:
         with open(os.path.join(folder, "informe_launcher.txt"), "w", encoding="utf-8") as f:
             f.write(report_text)

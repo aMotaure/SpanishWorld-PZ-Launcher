@@ -103,7 +103,7 @@ Analiza todo (juego, mods, ZombieBuddy, RAM, opciones de Steam, mods Java, orden
 > **¿Has verificado los archivos del juego en Steam?** Steam deja el juego como de fábrica y quita ZombieBuddy y la RAM. Abre el launcher y pulsa **Reparar**.
 
 ### Archivos para soporte
-Un clic crea en `Documentos\SpanishWorld Launcher\Soporte\` una carpeta y un `.zip` con:
+Un clic crea en `C:\Users\<tu usuario>\SpanishWorld Launcher\Soporte\` una carpeta y un `.zip` con:
 - `console.txt`, el DebugLog y el `hs_err_pid` del último cierre;
 - tu configuración del juego;
 - un informe del launcher.
