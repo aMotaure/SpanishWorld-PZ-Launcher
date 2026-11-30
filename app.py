@@ -113,7 +113,8 @@ class Api:
                            "ram_gb": si.ram_gb, "os": si.os,
                            "disk_free_gb": disk_free, "disk_total_gb": disk_total,
                            "cpu_cores": cores, "cpu_threads": threads},
-                "game": {"found": bool(game), "path": game, "running": steam.is_game_running()},
+                "game": {"found": bool(game), "path": game, "running": steam.is_game_running(),
+                         "auto": not (st.get("game_dir") and steam.is_valid_game_dir(st["game_dir"]))},
                 "steam": {"running": steam.is_steam_running()},
                 "zb": {"installed": zb_ok, "version": zb_ver},
                 "ram": {"recommended": {"xms": plan.xms_gb, "xmx": plan.xmx_gb}, "options": ram.options(plan),
@@ -436,6 +437,7 @@ for _name in ("start_install", "get_progress", "save_account", "play", "get_repa
 
 
 def main() -> None:
+    webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True  # los botones de la barra no arrastran
     api = Api()
     window = webview.create_window(
         APP_TITLE, url=resource("ui", "index.html"), js_api=api,

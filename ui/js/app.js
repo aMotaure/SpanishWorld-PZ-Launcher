@@ -1,0 +1,515 @@
+/* SpanishWorld PZ Launcher - interfaz.
+   Seguridad: los datos externos SOLO se pintan con textContent (h()); innerHTML solo recibe
+   iconos constantes de icons.js. Sin manejadores inline (CSP script-src 'self'). */
+'use strict';
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const S = { data: null, lang: 'es', view: 'home', progress: null, repair: null, support: null, ram: null,
+    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false };
+
+  /* ---------- utilidades ---------- */
+  function t(key, vars) {
+    const pack = window.I18N[S.lang] || window.I18N.es;
+    let s = pack[key] || window.I18N.es[key] || key;
+    if (vars) for (const k of Object.keys(vars)) s = s.split('{' + k + '}').join(String(vars[k]));
+    return s;
+  }
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    if (props) {
+      for (const [k, v] of Object.entries(props)) {
+        if (v === null || v === undefined || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = String(v);
+        else if (k === 'on') for (const [ev, fn] of Object.entries(v)) el.addEventListener(ev, fn);
+        else el.setAttribute(k, v === true ? '' : String(v));
+      }
+    }
+    for (const kid of kids.flat()) {
+      if (kid === null || kid === undefined || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  const ico = (name, cls) => { const s = h('span', { class: 'i ' + (cls || '') }); s.innerHTML = window.ICON(name); return s; };
+  function toast(msg, kind) {
+    const el = $('toast');
+    el.textContent = msg; el.className = 'toast ' + (kind || ''); el.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3800);
+  }
+
+  /* ---------- API (pywebview o simulador) ---------- */
+  let apiObj = null;
+  function api() {
+    if (apiObj) return Promise.resolve(apiObj);
+    return new Promise((resolve) => {
+      const done = () => { apiObj = (window.pywebview && window.pywebview.api) || window.MOCK_API; resolve(apiObj); };
+      if (window.pywebview && window.pywebview.api) return done();
+      window.addEventListener('pywebviewready', done, { once: true });
+      setTimeout(() => { if (!apiObj) done(); }, location.protocol === 'file:' ? 900 : 4000);
+    });
+  }
+  async function call(name, ...args) {
+    try { const a = await api(); return await a[name](...args); } catch (e) { return { ok: false, error: t('err.generic') }; }
+  }
+  async function refresh() {
+    const d = await call('get_state');
+    if (d && !d.error) S.data = d;
+    return S.data;
+  }
+
+  /* ---------- piezas comunes ---------- */
+  function panel(cls, icon, title, sub, ...body) {
+    return h('section', { class: 'panel ' + (cls || '') },
+      h('header', { class: 'panel__head' },
+        ico(icon, 'panel__ico'),
+        h('div', { class: 'panel__titles' }, h('h2', { text: title }), sub ? h('p', { text: sub }) : null),
+        h('span', { class: 'panel__slash', 'aria-hidden': 'true', text: '////' })),
+      h('div', { class: 'panel__body' }, ...body));
+  }
+  function hexButton(label, icon, onClick, opts) {
+    opts = opts || {};
+    const b = h('button', { class: 'hexbtn ' + (opts.small ? 'hexbtn--small' : ''), type: 'button',
+      disabled: opts.disabled || null, on: { click: onClick } },
+      h('span', { class: 'hexbtn__label' }, ico(icon), h('b', { text: label })));
+    return b;
+  }
+  function ghostButton(label, icon, onClick, cls) {
+    return h('button', { class: 'ghostbtn ' + (cls || ''), type: 'button', on: { click: onClick } }, ico(icon), h('span', { text: label }));
+  }
+
+  /* ---------- barra superior y navegacion ---------- */
+  const TABS = [['home', 'home'], ['install', 'download'], ['account', 'user'], ['repair', 'wrench'], ['support', 'headset'], ['server', 'globe']];
+  function renderChrome() {
+    const tabs = $('tabs'); tabs.replaceChildren();
+    for (const [key, icon] of TABS) {
+      tabs.append(h('button', { class: 'tab' + (S.view === key ? ' is-active' : ''), type: 'button', 'data-view': key,
+        on: { click: () => navigate(key) } }, ico(icon), h('span', { text: t('nav.' + key) })));
+    }
+    for (const b of $('lang').querySelectorAll('button')) b.classList.toggle('is-on', b.dataset.lang === S.lang);
+    const mb = $('btn-music'); mb.innerHTML = window.ICON(window.FX.music.muted ? 'mute' : 'music');
+    mb.title = t(window.FX.music.muted ? 'music.off' : 'music.on');
+    $('btn-min').innerHTML = window.ICON('minus'); $('btn-min').title = t('win.min');
+    $('btn-close').innerHTML = window.ICON('close'); $('btn-close').title = t('win.close');
+    renderSocials();
+  }
+  function renderSocials() {
+    const box = $('socials'); box.replaceChildren();
+    const links = (S.data && S.data.links) || {};
+    for (const net of ['discord', 'youtube', 'instagram', 'tiktok']) {
+      const url = links[net]; if (!url) continue;
+      box.append(h('button', { class: 'social social--' + net, type: 'button', title: net[0].toUpperCase() + net.slice(1),
+        on: { click: () => call('open_url', url) } },
+        h('img', { src: 'assets/social/bubble_' + net + '.png', alt: '' }),
+        h('img', { class: 'social__glow', src: 'assets/social/glow_' + net + '.png', alt: '' })));
+    }
+  }
+  function navigate(view) {
+    if (!TABS.some(([k]) => k === view)) view = 'home';
+    S.view = view;
+    clearInterval(S.galleryTimer);
+    render();
+  }
+
+  /* ---------- INICIO ---------- */
+  function pcPanel(d) {
+    const sys = d.system || {};
+    const cpu = sys.cpu_cores ? sys.cpu + ' (' + t('pc.cores', { c: sys.cpu_cores, t: sys.cpu_threads }) + ')' : sys.cpu;
+    const rows = [
+      ['cpu', t('pc.cpu'), cpu, true],
+      ['gpu', t('pc.gpu'), sys.gpu + (sys.vram_gb ? ' (' + sys.vram_gb + ' GB)' : ''), true],
+      ['ram', t('pc.ram'), sys.ram_gb + ' GB', !d.ram.low_ram],
+      ['windows', t('pc.os'), sys.os, true],
+      ['disk', t('pc.disk'), sys.disk_free_gb ? t('pc.free', { f: sys.disk_free_gb, t: sys.disk_total_gb }) : '—', (sys.disk_free_gb || 99) >= 5]
+    ];
+    const table = h('div', { class: 'spec' }, rows.map(([icon, label, value, ok]) =>
+      h('div', { class: 'spec__row' }, ico(icon, 'spec__ico'), h('span', { class: 'spec__label', text: label }),
+        h('span', { class: 'spec__value', title: value, text: value }), ico(ok ? 'checkCircle' : 'alert', ok ? 'spec__ok' : 'spec__warn'))));
+    const low = d.ram.low_ram;
+    const seal = h('div', { class: 'seal' + (low ? ' seal--warn' : '') }, ico(low ? 'alert' : 'checkCircle', 'seal__ico'),
+      h('strong', { text: t(low ? 'pc.low' : 'pc.ready') }), h('p', { text: t(low ? 'pc.lowTxt' : 'pc.readyTxt') }));
+    return panel('p-pc', 'cpu', t('pc.title'), t('pc.sub'), h('div', { class: 'pc' }, table, seal));
+  }
+  function accountForm(d, big) {
+    const acc = d.account || {};
+    const user = h('input', { class: 'field__input', type: 'text', maxlength: '32', autocomplete: 'off', spellcheck: 'false',
+      placeholder: t('acc.userPh'), value: acc.username || '' });
+    const pass = h('input', { class: 'field__input', type: 'password', maxlength: '128', autocomplete: 'off',
+      placeholder: acc.has_password ? t('acc.passKeep') : t('acc.passPh') });
+    const eye = h('button', { class: 'field__eye', type: 'button', title: t('acc.show') });
+    eye.innerHTML = window.ICON('eye');
+    eye.addEventListener('click', () => {
+      const show = pass.type === 'password'; pass.type = show ? 'text' : 'password';
+      eye.innerHTML = window.ICON(show ? 'eyeoff' : 'eye'); eye.title = t(show ? 'acc.hide' : 'acc.show');
+    });
+    const remember = h('input', { type: 'checkbox', class: 'check__box' });
+    remember.checked = acc.remember !== false;
+    const save = h('button', { class: 'smallbtn', type: 'button', text: t('acc.save'), on: { click: async () => {
+      save.disabled = true;
+      const r = await call('save_account', user.value.trim(), pass.value, remember.checked);
+      save.disabled = false; pass.value = '';
+      if (r && r.ok) { toast(t('acc.saved'), 'ok'); await refresh(); render(); } else toast((r && r.error) || t('err.generic'), 'bad');
+    } } });
+    const pressEnter = (e) => { if (e.key === 'Enter') save.click(); };
+    user.addEventListener('keydown', pressEnter); pass.addEventListener('keydown', pressEnter);
+    return h('div', { class: 'acc' + (big ? ' acc--big' : '') },
+      h('label', { class: 'field' }, h('span', { class: 'field__label', text: t('acc.user') }),
+        h('span', { class: 'field__box' }, ico('user', 'field__ico'), user)),
+      h('label', { class: 'field' }, h('span', { class: 'field__label', text: t('acc.pass') }),
+        h('span', { class: 'field__box' }, ico('lock', 'field__ico'), pass, eye)),
+      h('div', { class: 'acc__foot' },
+        h('label', { class: 'check' }, remember, h('span', { class: 'check__mark' }), h('span', { text: t('acc.remember') })),
+        h('span', { class: 'acc__local' }, ico('shield'), h('em', { text: t('acc.local') })),
+        save));
+  }
+  function serverChip(d) {
+    const s = d.server || {};
+    if (s.verified === false) return h('div', { class: 'srv srv--fake' }, ico('alert'), h('span', { text: t('srv.fake') }));
+    const online = s.online === true;
+    return h('div', { class: 'srv' },
+      h('span', { class: 'srv__dot' + (online ? ' is-on' : '') }),
+      h('span', { class: 'srv__txt', text: online ? t('srv.online') + (s.players !== null && s.players !== undefined ? ' · ' + t('srv.players', { p: s.players, m: s.max_players }) : '') : t('srv.offline') }),
+      s.verified === true ? h('span', { class: 'srv__ver' }, ico('shield'), h('span', { text: t('srv.verified') })) : null);
+  }
+  function ctaFor(d) {
+    if (d.install_running) return ['cta.continue', 'download', () => navigate('install')];
+    if (d.ready_to_play) return ['cta.play', 'play', doPlay];
+    return ['cta.install', 'download', () => { navigate('install'); startInstall(); }];
+  }
+  async function doPlay() {
+    if (!S.data.has_account) { toast(t('acc.need'), 'bad'); navigate('account'); return; }
+    const r = await call('play');
+    if (r && r.ok) toast('Spanish World…', 'ok');
+    else if (r && r.error === 'need_account') { toast(t('acc.need'), 'bad'); navigate('account'); }
+    else toast((r && r.error) || t('err.generic'), 'bad');
+  }
+  function heroBand(d) {
+    const [label, icon, fn] = ctaFor(d);
+    const fake = d.server && d.server.verified === false;
+    const secondary = d.ready_to_play
+      ? ghostButton(t('cta.reinstall'), 'download', () => { navigate('install'); startInstall(); }, 'ghostbtn--hero')
+      : ghostButton(t('cta.repair'), 'wrench', () => { navigate('repair'); startRepair(); }, 'ghostbtn--hero');
+    const status = d.install_running ? t('status.installing') : d.ready_to_play ? t('status.ready') : t('status.pending');
+    return h('section', { class: 'hero' },
+      h('div', { class: 'hero__brand' },
+        h('img', { class: 'hero__coin', src: window.FX.reduced.matches ? 'assets/logo_moneda_estatica.png' : 'assets/logo_moneda.webp', alt: 'Spanish World' }),
+        h('img', { class: 'hero__marca', src: 'assets/marca.webp', alt: 'SpanishWorld PZ Launcher' })),
+      h('div', { class: 'hero__cta' },
+        hexButton(t(label), icon, fn, { disabled: fake && label === 'cta.play' }),
+        h('p', { class: 'hero__status' + (d.ready_to_play ? ' is-ok' : '') }, ico(d.ready_to_play ? 'checkCircle' : 'alert'),
+          h('span', { text: status + ' · v' + d.version + ' · ' + d.server.host + ':' + d.server.port }))),
+      h('div', { class: 'hero__side' }, secondary, serverChip(d)));
+  }
+  function advPanel(d) {
+    const r = d.ram; const cur = S.ram || r.current || r.recommended;
+    S.ram = { xms: cur.xms, xmx: cur.xmx };
+    const opt = (v, rec) => h('option', { value: v, text: v + ' GB' + (v === rec ? '  ★' : '') });
+    const selMin = h('select', { class: 'select', on: { change: (e) => { S.ram.xms = +e.target.value; } } }, r.options.filter((v) => v <= 8).map((v) => opt(v, r.recommended.xms)));
+    const selMax = h('select', { class: 'select', on: { change: (e) => { S.ram.xmx = +e.target.value; } } }, r.options.map((v) => opt(v, r.recommended.xmx)));
+    selMin.value = String(S.ram.xms); selMax.value = String(S.ram.xmx);
+    const g = d.game || {};
+    const pathRow = g.found
+      ? h('div', { class: 'path' },
+          h('span', { class: 'path__box' }, ico('folder'), h('span', { class: 'path__txt', title: g.path, text: g.path })),
+          ghostButton(t('adv.change'), 'folder', chooseDir, 'ghostbtn--small'),
+          h('span', { class: 'path__auto' }, ico('check'), h('span', { text: g.auto === false ? t('adv.manual') : t('adv.auto') })))
+      : h('div', { class: 'path path--missing' }, h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.notfound') })),
+          hexButton(t('adv.choose'), 'folder', chooseDir, { small: true }));
+    return panel('p-adv', 'cpu', t('adv.title'), t('adv.sub'),
+      h('div', { class: 'ramrow' },
+        h('label', { class: 'ramrow__item' }, ico('ram'), h('span', { text: t('adv.min') }), selMin),
+        h('label', { class: 'ramrow__item' }, ico('ram'), h('span', { text: t('adv.max') }), selMax),
+        h('span', { class: 'badge' }, ico('check'), h('span', { text: t('adv.rec') + ': ' + r.recommended.xms + '-' + r.recommended.xmx + ' GB' }))),
+      r.low_ram ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.low') }))
+        : h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('adv.tip') })),
+      h('div', { class: 'pathwrap' }, h('span', { class: 'pathwrap__label' }, ico('folder'), h('span', { text: t('adv.path') })), pathRow));
+  }
+  async function chooseDir() {
+    const r = await call('choose_game_dir');
+    if (r && r.path) { await refresh(); render(); } else if (r && r.error) toast(r.error, 'bad');
+  }
+  function toolsPanel() {
+    const item = (icon, title, sub, view, fn) => h('button', { class: 'tool', type: 'button', on: { click: () => { navigate(view); if (fn) fn(); } } },
+      ico(icon, 'tool__ico'), h('span', { class: 'tool__txt' }, h('b', { text: title }), h('small', { text: sub })), ico('chevron', 'tool__chev'));
+    return panel('p-tools', 'wrench', t('tools.title'), t('tools.sub'),
+      item('wrench', t('tools.repair'), t('tools.repairSub'), 'repair'),
+      item('headset', t('tools.support'), t('tools.supportSub'), 'support'));
+  }
+  function viewHome(d) {
+    return h('div', { class: 'home' },
+      h('div', { class: 'home__row1' }, pcPanel(d), panel('p-acc', 'user', t('acc.title'), t('acc.sub'), accountForm(d))),
+      heroBand(d),
+      h('div', { class: 'home__row3' }, advPanel(d), toolsPanel()));
+  }
+
+  /* ---------- INSTALACION ---------- */
+  const STEPS = ['checks', 'collection', 'zombiebuddy', 'ram', 'approvals', 'modorder', 'account', 'verify'];
+  async function startInstall() {
+    const opts = S.ram ? { xms: S.ram.xms, xmx: S.ram.xmx } : {};
+    const r = await call('start_install', opts);
+    if (!r || !r.ok) { toast((r && r.error) || t('err.generic'), 'bad'); return; }
+    S.progress = await call('get_progress');
+    render(); pollProgress();
+  }
+  function pollProgress() {
+    clearTimeout(S.pollP);
+    S.pollP = setTimeout(async () => {
+      S.progress = await call('get_progress');
+      if (S.view === 'install') updateInstall();
+      if (S.progress && S.progress.running) pollProgress();
+      else { await refresh(); if (S.view === 'install') render(); }
+    }, 700);
+  }
+  function timeline(p) {
+    const steps = (p && p.steps) || STEPS.map((k) => ({ key: k, status: 'pending', detail: '' }));
+    return panel('p-steps', 'download', t('ins.steps'), t('ins.stepsSub'),
+      h('ol', { class: 'steps' }, steps.map((s, i) => h('li', { class: 'step step--' + s.status, 'data-key': s.key },
+        h('span', { class: 'step__node' }, s.status === 'done' ? ico('check') : s.status === 'error' ? ico('alert') : h('b', { text: String(i + 1) })),
+        h('span', { class: 'step__txt' }, h('b', { text: t('step.' + s.key) }), h('small', { text: s.status === 'error' && s.detail ? s.detail : t('st.' + s.status) }))))));
+  }
+  function collectionGuide(p) {
+    const m = p.mods || { done: 0, total: 0, missing: [] };
+    const pct = m.total ? Math.round((m.done / m.total) * 100) : 0;
+    const steam1 = h('div', { class: 'mock-steam' }, h('div', { class: 'mock-steam__bar' }, h('i'), h('i'), h('i')),
+      h('div', { class: 'mock-steam__title', text: 'SpanishWorld' }),
+      h('div', { class: 'mock-steam__grid' }, Array.from({ length: 6 }, () => h('span'))),
+      h('div', { class: 'mock-steam__btn is-target', text: t('col.subscribe') }), ico('cursor', 'mock-cursor'));
+    const steam2 = h('div', { class: 'mock-steam mock-steam--dialog' }, h('div', { class: 'mock-steam__q', text: t('col.dialog') }),
+      h('div', { class: 'mock-steam__opt', text: t('col.add') }), h('div', { class: 'mock-steam__opt is-target', text: t('col.overwrite') }), ico('cursor', 'mock-cursor'));
+    const list = h('ul', { class: 'missing' }, (m.missing || []).map((x) => h('li', { title: x.name, text: x.name })));
+    return h('div', { class: 'guide' },
+      h('div', { class: 'guide__head' }, h('h3', { text: t('col.title') }), h('p', { text: t('col.sub') })),
+      h('div', { class: 'guide__steps' },
+        h('figure', { class: 'guide__fig' }, steam1, h('figcaption', {}, h('b', { text: '1' }), h('span', { text: t('col.s1') }))),
+        h('figure', { class: 'guide__fig' }, steam2, h('figcaption', {}, h('b', { text: '2' }), h('span', { text: t('col.s2') })))),
+      h('div', { class: 'guide__progress' },
+        h('div', { class: 'bar' }, h('span', { class: 'bar__fill', 'data-pct': pct })),
+        h('p', { text: t('col.progress', { d: m.done, t: m.total }) })),
+      (m.missing && m.missing.length) ? h('div', { class: 'guide__missing' }, h('span', { text: t('col.missing') }), list) : null,
+      h('div', { class: 'guide__actions' },
+        ghostButton(t('col.open'), 'globe', () => call('open_collection')),
+        hexButton(t('col.confirm'), 'check', async () => { await call('confirm_subscribed'); }, { small: true })));
+  }
+  function scene(p, d) {
+    const running = p && p.running; const finished = p && p.finished;
+    const canvas = h('canvas', { class: 'zombie', width: '362', height: '362', 'aria-hidden': 'true' });
+    const coin = h('img', { class: 'scene__coin', src: window.FX.reduced.matches ? 'assets/logo_moneda_estatica.png' : 'assets/logo_moneda.webp', alt: '' });
+    let body;
+    if (p && p.waiting_subscription) body = collectionGuide(p);
+    else if (finished && p.ok) body = h('div', { class: 'scene__msg is-ok' }, ico('checkCircle'), h('h3', { text: t('ins.done') }),
+      hexButton(t('cta.play'), 'play', doPlay));
+    else if (finished && !p.ok) body = h('div', { class: 'scene__msg is-bad' }, ico('alert'), h('h3', { text: t('ins.fail') }),
+      h('p', { class: 'scene__err', text: p.error || t('err.generic') }),
+      h('div', { class: 'scene__btns' }, hexButton(t('ins.retry'), 'refresh', startInstall, { small: true }),
+        ghostButton(t('tools.support'), 'headset', () => navigate('support'))));
+    else if (!running) body = h('div', { class: 'scene__msg' }, h('p', { text: t('ins.idle') }),
+      hexButton(t(d.ready_to_play ? 'cta.reinstall' : 'cta.install'), 'download', startInstall));
+    else body = h('div', { class: 'scene__msg scene__msg--run' }, h('p', { class: 'scene__now', text: t('ins.running') }));
+    const pct = p ? (p.percent || 0) : 0;
+    const el = h('section', { class: 'panel p-scene' },
+      h('header', { class: 'panel__head' }, ico('download', 'panel__ico'),
+        h('div', { class: 'panel__titles' }, h('h2', { text: t('ins.title') }), h('p', { text: t('ins.sub') })),
+        h('span', { class: 'panel__slash', text: '////' })),
+      h('div', { class: 'scene' + (p && p.waiting_subscription ? ' scene--guide' : '') },
+        h('div', { class: 'scene__stage' }, coin, canvas),
+        h('div', { class: 'scene__body' }, body),
+        h('div', { class: 'scene__pct' }, h('b', { class: 'scene__num', text: String(pct) }), h('span', { text: '%' }))),
+      h('details', { class: 'log' }, h('summary', { text: t('ins.log') }),
+        h('pre', { class: 'log__pre', text: ((p && p.log) || []).join('\n') })));
+    if (S.zombie) S.zombie.alive = false;
+    S.zombie = new window.FX.Zombie(canvas);
+    return el;
+  }
+  function viewInstall(d) {
+    return h('div', { class: 'install' }, scene(S.progress, d), timeline(S.progress));
+  }
+  function updateInstall() {
+    const p = S.progress; if (!p) return;
+    const wasGuide = !!document.querySelector('.scene--guide');
+    if (wasGuide !== !!p.waiting_subscription || p.finished) { render(); return; }
+    const num = document.querySelector('.scene__num'); if (num) num.textContent = String(p.percent || 0);
+    const steps = document.querySelector('.p-steps'); if (steps) steps.replaceWith(timeline(p));
+    if (p.waiting_subscription) {
+      const g = document.querySelector('.guide'); if (g) g.replaceWith(collectionGuide(p));
+      applyBars();
+    }
+    const pre = document.querySelector('.log__pre'); if (pre) pre.textContent = (p.log || []).join('\n');
+  }
+  function applyBars() {
+    for (const f of document.querySelectorAll('.bar__fill')) f.style.setProperty('--pct', (+f.dataset.pct || 0) + '%');
+  }
+
+  /* ---------- CUENTA ---------- */
+  function viewAccount(d) {
+    return h('div', { class: 'account' },
+      h('div', { class: 'account__art' },
+        h('img', { class: 'account__coin', src: window.FX.reduced.matches ? 'assets/logo_moneda_estatica.png' : 'assets/logo_moneda.webp', alt: '' }),
+        h('img', { class: 'account__marca', src: 'assets/marca.webp', alt: '' })),
+      panel('p-acc p-acc--big', 'user', t('acc.title'), t('acc.sub'),
+        h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('acc.help1') })),
+        h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('acc.help2') })),
+        accountForm(d, true)));
+  }
+
+  /* ---------- REPARAR ---------- */
+  async function startRepair() {
+    const r = await call('start_repair');
+    if (!r || !r.ok) return;
+    S.repair = { running: true, items: [], summary: '' };
+    if (S.view === 'repair') render();
+    pollRepair();
+  }
+  function pollRepair() {
+    clearTimeout(S.pollR);
+    S.pollR = setTimeout(async () => {
+      S.repair = await call('get_repair');
+      if (S.view === 'repair') render();
+      if (S.repair && S.repair.running) pollRepair(); else refresh();
+    }, 700);
+  }
+  function viewRepair() {
+    const r = S.repair;
+    const rank = { error: 0, fixed: 1, ok: 2 };
+    const items = r ? (r.items || []).slice().sort((a, b) => rank[a.status] - rank[b.status]) : [];
+    const count = (s) => items.filter((x) => x.status === s).length;
+    const head = panel('p-rep-head', 'wrench', t('rep.title'), t('rep.sub'),
+      h('div', { class: 'rephead' },
+        h('div', { class: 'rephead__txt' },
+          h('p', { class: 'rephead__sum', text: r ? (r.running ? t('rep.scanning') : (r.summary || '')) : t('rep.intro') }),
+          r && items.length ? h('div', { class: 'pills' },
+            h('span', { class: 'pill pill--ok' }, ico('check'), h('span', { text: t('rep.ok', { n: count('ok') }) })),
+            h('span', { class: 'pill pill--fixed' }, ico('refresh'), h('span', { text: t('rep.fixed', { n: count('fixed') }) })),
+            h('span', { class: 'pill pill--error' }, ico('alert'), h('span', { text: t('rep.error', { n: count('error') }) })))
+            : h('p', { class: 'rephead__checks', text: t('rep.checks') })),
+        r && r.running ? h('div', { class: 'scanner' }, h('span')) :
+          hexButton(t(r ? 'rep.again' : 'rep.run'), 'refresh', startRepair, { small: true })));
+    const list = h('div', { class: 'replist' }, items.map((x) => h('div', { class: 'repitem repitem--' + x.status },
+      ico(x.status === 'ok' ? 'checkCircle' : x.status === 'fixed' ? 'refresh' : 'alert', 'repitem__ico'),
+      h('div', { class: 'repitem__txt' }, h('b', { text: x.check }), h('span', { title: x.detail, text: x.detail })))));
+    return h('div', { class: 'repair' }, head,
+      items.length ? h('section', { class: 'panel p-replist' }, list) :
+        h('section', { class: 'panel p-replist p-replist--empty' }, h('p', { class: 'note' }, ico('shield'), h('span', { text: t('rep.tip') }))));
+  }
+
+  /* ---------- SOPORTE ---------- */
+  const SUP_FILES = [['console.txt', 'sup.f.console'], ['DebugLog', 'sup.f.debug'], ['hs_err_pid', 'sup.f.hs'],
+    ['ProjectZomboid64.json + default.txt', 'sup.f.cfg'], ['informe_launcher.txt', 'sup.f.report']];
+  function supZombie() {
+    const cv = h('canvas', { class: 'zombie zombie--sup', width: '362', height: '362', 'aria-hidden': 'true' });
+    if (S.zombie) S.zombie.alive = false;
+    S.zombie = new window.FX.Zombie(cv);
+    return h('div', { class: 'sup__art' }, cv);
+  }
+  function viewSupport(d) {
+    const s = S.support;
+    const has = (name) => s && s.files && s.files.some((f) => f.toLowerCase().includes(name.split(' ')[0].replace('.txt', '').toLowerCase()));
+    const left = panel('p-sup', 'headset', t('sup.title'), t('sup.sub'),
+      h('ol', { class: 'numsteps' }, ['sup.s1', 'sup.s2', 'sup.s3'].map((k, i) => h('li', {}, h('b', { text: String(i + 1) }), h('span', { text: t(k) })))),
+      supZombie(),
+      h('div', { class: 'sup__btns' },
+        hexButton(t('sup.prepare'), 'folder', async () => {
+          const r = await call('collect_support_files');
+          if (r && r.ok) { S.support = r; render(); } else toast((r && r.error) || t('err.generic'), 'bad');
+        }, { small: true }),
+        ghostButton(t('sup.discord'), 'discordSmall', () => call('open_url', d.links.discord))));
+    const right = panel('p-incl', 'file', s ? t('sup.done') : t('sup.incl'), s ? '' : t('sup.inclSub'),
+      h('ul', { class: 'files' }, SUP_FILES.map(([name, key]) => h('li', { class: 'file' + (s ? (has(name) ? ' is-ok' : ' is-missing') : '') },
+        ico(s ? (has(name) ? 'checkCircle' : 'minus') : 'file', 'file__ico'),
+        h('span', { class: 'file__txt' }, h('code', { text: name }), h('small', { text: s && !has(name) ? t('sup.missingFile') : t(key) }))))),
+      s ? h('div', { class: 'sup__after' }, h('span', { class: 'path__txt', title: s.folder, text: s.folder }),
+        ghostButton(t('sup.folder'), 'folder', () => call('open_folder', s.folder), 'ghostbtn--small'))
+        : h('p', { class: 'note' }, ico('shield'), h('span', { text: t('sup.noPass') })));
+    return h('div', { class: 'support' }, left, right);
+  }
+
+  /* ---------- SERVIDOR ---------- */
+  function viewServer(d) {
+    let idx = 0;
+    const imgs = Array.from({ length: 14 }, (_, i) => h('img', { class: 'gallery__img' + (i === 0 ? ' is-on' : ''), alt: '',
+      src: 'assets/carga_' + String(i + 1).padStart(2, '0') + '.jpg', loading: i < 2 ? 'eager' : 'lazy' }));
+    const dots = h('div', { class: 'gallery__dots' }, imgs.map((_, i) => h('button', { type: 'button', class: 'dot' + (i === 0 ? ' is-on' : ''),
+      'aria-label': String(i + 1), on: { click: () => show(i) } })));
+    function show(i) {
+      idx = i;
+      imgs.forEach((im, k) => im.classList.toggle('is-on', k === i));
+      [...dots.children].forEach((b, k) => b.classList.toggle('is-on', k === i));
+    }
+    clearInterval(S.galleryTimer);
+    if (!window.FX.reduced.matches) S.galleryTimer = setInterval(() => { if (!document.hidden) show((idx + 1) % imgs.length); }, 7000);
+    const lore = (window.LORE[S.lang] || window.LORE.es);
+    return h('div', { class: 'server' },
+      h('section', { class: 'panel p-gallery' }, h('div', { class: 'gallery' }, imgs, h('div', { class: 'gallery__shade' }),
+        h('img', { class: 'gallery__marca', src: 'assets/marca.webp', alt: '' }), dots)),
+      panel('p-lore', 'globe', t('srvp.title'), d.server.host + ':' + d.server.port,
+        serverChip(d),
+        h('div', { class: 'lore' }, h('h3', { text: t('lore.title') }), lore.map((pp) => h('p', { text: pp })))));
+  }
+
+  /* ---------- bienvenida ---------- */
+  function welcome() {
+    const ov = $('overlay'); ov.hidden = false; ov.replaceChildren();
+    const pick = async (lang) => { S.lang = lang; await call('set_language', lang); ov.hidden = true; renderChrome(); render(); };
+    ov.append(h('div', { class: 'welcome' },
+      h('img', { class: 'welcome__coin', src: 'assets/logo_moneda.webp', alt: '' }),
+      h('img', { class: 'welcome__marca', src: 'assets/marca.webp', alt: 'SpanishWorld PZ Launcher' }),
+      h('h1', { text: window.I18N.es['welcome.title'] + ' · ' + window.I18N.en['welcome.title'] }),
+      h('p', { text: window.I18N.es['welcome.sub'] }),
+      h('div', { class: 'welcome__btns' },
+        hexButton('ESPAÑOL', 'globe', () => pick('es'), { small: true }),
+        hexButton('ENGLISH', 'globe', () => pick('en'), { small: true }))));
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    const d = S.data; if (!d) return;
+    renderChrome();
+    const v = $('view');
+    const views = { home: viewHome, install: viewInstall, account: viewAccount, repair: viewRepair, support: viewSupport, server: viewServer };
+    v.replaceChildren(views[S.view](d));
+    v.dataset.view = S.view;
+    applyBars();
+  }
+
+  /* ---------- arranque ---------- */
+  function wireChrome() {
+    for (const b of $('lang').querySelectorAll('button')) {
+      b.addEventListener('click', async () => { S.lang = b.dataset.lang; await call('set_language', S.lang); render(); });
+    }
+    $('btn-music').addEventListener('click', () => window.FX.music.toggle());
+    window.FX.music.onchange = renderChrome;
+    $('btn-min').addEventListener('click', () => call('window_minimize'));
+    $('btn-close').addEventListener('click', () => call('window_close'));
+    document.addEventListener('pointerdown', () => window.FX.music.start(), { once: true });
+    for (const ev of ['dragover', 'drop']) document.addEventListener(ev, (e) => e.preventDefault());
+    document.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) e.preventDefault(); });
+  }
+  /* la interfaz mide 1100x700; se escala para encajar en la ventana sea cual sea el escalado de Windows */
+  function fit() {
+    const sc = Math.min(window.innerWidth / 1100, window.innerHeight / 700);
+    const app = $('app');
+    app.style.setProperty('transform', 'translate(' + ((window.innerWidth - 1100 * sc) / 2) + 'px,' + ((window.innerHeight - 700 * sc) / 2) + 'px) scale(' + sc + ')');
+  }
+  async function boot() {
+    fit(); window.addEventListener('resize', fit);
+    wireChrome();
+    await refresh();
+    if (!S.data) { $('view').append(h('p', { class: 'note note--warn', text: t('err.generic') })); return; }
+    S.lang = S.data.lang || 'es';
+    const want = q.get('screen');
+    if (want === 'collection') {
+      S.view = 'install';
+      await call('start_install', {});
+      S.progress = await call('get_progress'); render();
+      for (let i = 0; i < 4; i++) { S.progress = await call('get_progress'); if (S.progress.waiting_subscription) break; await new Promise((r) => setTimeout(r, 700)); }
+      pollProgress();
+    } else if (want) S.view = want;
+    if (S.data.install_running) { S.progress = await call('get_progress'); pollProgress(); }
+    render();
+    $('app').classList.remove('booting');
+    window.FX.matrix.start();
+    if (S.data.first_run && !want) welcome();
+    if (want === 'repair') startRepair();
+  }
+  boot();
+})();

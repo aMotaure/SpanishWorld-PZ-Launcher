@@ -1,0 +1,125 @@
+/* Simulador del backend para abrir la interfaz en un navegador (sin pywebview).
+   Parametros: ?screen=home|install|account|repair|support|server|collection ?ready=1 ?verified=0
+   ?lowram=1 ?nogame=1 ?fail=1 ?first=1 */
+'use strict';
+(function () {
+  const q = new URLSearchParams(location.search);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const STEPS = ['checks', 'collection', 'zombiebuddy', 'ram', 'approvals', 'modorder', 'account', 'verify'];
+  const ready = q.get('ready') === '1';
+  const lowram = q.get('lowram') === '1';
+  const nogame = q.get('nogame') === '1';
+  const st = {
+    lang: q.get('first') === '1' ? null : 'es',
+    account: { username: ready ? 'Superviviente' : '', remember: true, has_password: ready },
+    progress: null, repair: { running: false, items: [], summary: '' }, timer: null
+  };
+  const missingMods = [
+    { id: '1', name: 'Authentic Z - Lite' }, { id: '2', name: 'Vehicle Repair Overhaul' },
+    { id: '3', name: '<img src=x onerror=alert(1)>' }, { id: '4', name: '"><script>alert(2)</script>' },
+    { id: '5', name: 'Bandits NPC (B42)' }, { id: '6', name: 'Lifestyle: Hobbies' }
+  ];
+  function state() {
+    return {
+      version: '1.1.0', lang: st.lang, first_run: !st.lang,
+      system: { cpu: 'AMD Ryzen 9 7950X3D', gpu: 'NVIDIA GeForce RTX 4070 Ti SUPER', vram_gb: 16,
+        ram_gb: lowram ? 12 : 32, os: 'Windows 11 Pro (64 bits)', disk_free_gb: 312, disk_total_gb: 931,
+        cpu_cores: 16, cpu_threads: 32 },
+      game: { found: !nogame, path: nogame ? null : 'D:\\SteamLibrary\\steamapps\\common\\ProjectZomboid',
+        running: false, auto: true },
+      steam: { running: true }, zb: { installed: ready, version: ready ? '2.3.4' : null },
+      ram: { recommended: { xms: 4, xmx: lowram ? 6 : 12 }, options: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 26],
+        current: ready ? { xms: 4, xmx: 12 } : null, max: lowram ? 6 : 26, low_ram: lowram },
+      mods: { total: 65, done: ready ? 65 : 0 },
+      account: Object.assign({}, st.account), has_account: st.account.has_password,
+      ready_to_play: ready || (st.progress && st.progress.ok === true),
+      install_running: !!(st.progress && st.progress.running),
+      server: { name: 'Spanish World', host: 'spanishworld.ddns.net', port: 16261, online: true, players: 14,
+        max_players: 60, verified: q.get('verified') === '0' ? false : true },
+      links: { discord: 'https://discord.gg/XVmdp2uetP', youtube: 'https://www.youtube.com/@SpanishWorld2026',
+        instagram: 'https://www.instagram.com/spanishworldw/', tiktok: 'https://www.tiktok.com/@spanishworldserver' }
+    };
+  }
+  function newProgress() {
+    return { running: true, finished: false, ok: null, error: null, failed_step: null, percent: 0,
+      steps: STEPS.map((k) => ({ key: k, status: 'pending', detail: '' })), waiting_subscription: false,
+      mods: { done: 0, total: 65, missing: missingMods.slice() }, log: [] };
+  }
+  async function runInstall() {
+    const p = st.progress;
+    for (let i = 0; i < STEPS.length; i++) {
+      p.steps[i].status = 'running';
+      p.percent = Math.round((i / STEPS.length) * 100);
+      if (STEPS[i] === 'collection') {
+        p.waiting_subscription = true;
+        for (let d = 0; d <= 65; d += 5) {
+          if (st.confirmed) d = 65;
+          p.mods.done = d; p.mods.missing = d >= 65 ? [] : missingMods.slice(0, Math.max(1, Math.round((65 - d) / 11)));
+          p.percent = Math.round(((i + d / 65) / STEPS.length) * 100);
+          await wait(700);
+        }
+        p.waiting_subscription = false;
+      } else {
+        await wait(900);
+      }
+      if (q.get('fail') === '1' && STEPS[i] === 'ram') {
+        p.steps[i].status = 'error'; p.steps[i].detail = 'Cierra Project Zomboid antes de continuar.';
+        Object.assign(p, { running: false, finished: true, ok: false, error: p.steps[i].detail, failed_step: 'ram' });
+        return;
+      }
+      p.steps[i].status = 'done';
+      p.steps[i].detail = 'OK';
+      p.log.push('[SW] ' + STEPS[i] + ': correcto');
+    }
+    Object.assign(p, { running: false, finished: true, ok: true, percent: 100 });
+  }
+  const repairItems = [
+    { check: 'Mods Java sin verificar', status: 'error', detail: '1 mods Java han cambiado y aún no los ha validado el equipo de Spanish World (SW_RoomGuard). No se aprueban solos: ZombieBuddy te preguntará al abrir el juego.' },
+    { check: 'Cuenta', status: 'error', detail: 'Aún no has puesto tu usuario y contraseña en la pestaña Cuenta.' },
+    { check: 'Orden de mods', status: 'fixed', detail: 'Mods del servidor puestos en su orden (tus mods extra se conservan).' },
+    { check: 'Memoria RAM', status: 'fixed', detail: 'Ajustada a 4-12 GB.' },
+    { check: 'Juego', status: 'ok', detail: 'D:\\SteamLibrary\\steamapps\\common\\ProjectZomboid' },
+    { check: 'Mods de la colección', status: 'ok', detail: '65 mods descargados y al día.' },
+    { check: 'ZombieBuddy', status: 'ok', detail: 'Versión 2.3.4 bien instalada.' },
+    { check: 'Opciones de lanzamiento de Steam', status: 'ok', detail: 'Sin conflictos.' },
+    { check: 'Aprobaciones de ZombieBuddy', status: 'ok', detail: '10 mods Java aprobados.' },
+    { check: 'Espacio en disco', status: 'ok', detail: '312 GB libres.' },
+    { check: '<b>Nombre raro</b>', status: 'ok', detail: '<script>alert(3)</script> se ve como texto' }
+  ];
+  const api = {
+    get_state: async () => { await wait(120); return state(); },
+    set_language: async (l) => { st.lang = l === 'en' ? 'en' : 'es'; return { ok: true }; },
+    start_install: async () => { st.confirmed = false; st.progress = newProgress(); runInstall(); return { ok: true }; },
+    get_progress: async () => JSON.parse(JSON.stringify(st.progress || newProgress())),
+    confirm_subscribed: async () => { st.confirmed = true; return { ok: true }; },
+    cancel_install: async () => ({ ok: true }),
+    open_collection: async () => ({ ok: true }),
+    save_account: async (u, p, r) => {
+      await wait(250);
+      if (!u) return { ok: false, error: 'Escribe un nombre de usuario.' };
+      if (!p && !st.account.has_password) return { ok: false, error: 'Escribe una contraseña.' };
+      st.account = { username: u, remember: !!r, has_password: true }; return { ok: true };
+    },
+    play: async () => (st.account.has_password ? { ok: true } : { ok: false, error: 'need_account' }),
+    start_repair: async () => {
+      st.repair = { running: true, items: [], summary: '' };
+      (async () => {
+        for (const it of repairItems) { await wait(220); st.repair.items.push(it); }
+        st.repair.running = false; st.repair.summary = '2 problemas arreglados. 2 cosas que tienes que revisar.';
+      })();
+      return { ok: true };
+    },
+    get_repair: async () => JSON.parse(JSON.stringify(st.repair)),
+    collect_support_files: async () => {
+      await wait(600);
+      return { ok: true, folder: 'C:\\Users\\Jugador\\Documents\\SpanishWorld Launcher\\Soporte\\2026-11-30_10-00-00',
+        files: ['console.txt', 'DebugLog-2026-11-30.txt', 'ProjectZomboid64.json', 'default.txt', 'informe_launcher.txt'] };
+    },
+    open_folder: async () => ({ ok: true }),
+    open_url: async () => ({ ok: true }),
+    choose_game_dir: async () => ({ path: null }),
+    window_minimize: async () => ({ ok: true }),
+    window_close: async () => ({ ok: true })
+  };
+  window.MOCK_API = api;
+})();
