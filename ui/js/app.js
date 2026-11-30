@@ -143,9 +143,12 @@
       const show = pass.type === 'password'; pass.type = show ? 'text' : 'password';
       eye.innerHTML = window.ICON(show ? 'eyeoff' : 'eye'); eye.title = t(show ? 'acc.hide' : 'acc.show');
     });
+    const first = !acc.has_password;
+    const pass2 = first && big ? h('input', { class: 'field__input', type: 'password', maxlength: '128', autocomplete: 'off', placeholder: t('acc.pass2Ph') }) : null;
     const remember = h('input', { type: 'checkbox', class: 'check__box' });
     remember.checked = acc.remember !== false;
     const save = h('button', { class: 'smallbtn', type: 'button', text: t('acc.save'), on: { click: async () => {
+      if (pass2 && pass.value !== pass2.value) { pass2.closest('.field').classList.add('field--bad'); toast(t('acc.mismatch'), 'bad'); return; }
       save.disabled = true;
       const r = await call('save_account', user.value.trim(), pass.value, remember.checked);
       save.disabled = false; pass.value = '';
@@ -158,6 +161,8 @@
         h('span', { class: 'field__box' }, ico('user', 'field__ico'), user)),
       h('label', { class: 'field' }, h('span', { class: 'field__label', text: t('acc.pass') }),
         h('span', { class: 'field__box' }, ico('lock', 'field__ico'), pass, eye)),
+      pass2 ? h('label', { class: 'field' }, h('span', { class: 'field__label', text: t('acc.pass2') }),
+        h('span', { class: 'field__box' }, ico('lock', 'field__ico'), pass2)) : null,
       h('div', { class: 'acc__foot' },
         h('label', { class: 'check' }, remember, h('span', { class: 'check__mark' }), h('span', { text: t('acc.remember') })),
         h('span', { class: 'acc__local' }, ico('shield'), h('em', { text: t('acc.local') })),
@@ -336,6 +341,16 @@
     }
     const pre = document.querySelector('.log__pre'); if (pre) pre.textContent = (p.log || []).join('\n');
   }
+  function fitHex(root) {
+    for (const b of (root || document).querySelectorAll('.hexbtn')) {
+      const label = b.querySelector('.hexbtn__label'); const txt = label && label.querySelector('b');
+      if (!txt) continue;
+      txt.style.removeProperty('font-size');
+      const max = b.clientWidth * 0.66;
+      let size = parseFloat(getComputedStyle(txt).fontSize);
+      while (label.scrollWidth > max && size > 10) { size -= 1; txt.style.setProperty('font-size', size + 'px'); }
+    }
+  }
   function applyBars() {
     for (const f of document.querySelectorAll('.bar__fill')) f.style.setProperty('--pct', (+f.dataset.pct || 0) + '%');
   }
@@ -349,7 +364,9 @@
       panel('p-acc p-acc--big', 'user', t('acc.title'), t('acc.sub'),
         h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('acc.help1') })),
         h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('acc.help2') })),
-        accountForm(d, true)));
+        accountForm(d, true),
+        h('div', { class: 'acc__hint' }, h('span', { text: t('acc.forgot') }),
+          ghostButton(t('sup.discord'), 'discordSmall', () => call('open_url', d.links.discord)))));
   }
 
   /* ---------- REPARAR ---------- */
@@ -440,10 +457,11 @@
     const lore = (window.LORE[S.lang] || window.LORE.es);
     return h('div', { class: 'server' },
       h('section', { class: 'panel p-gallery' }, h('div', { class: 'gallery' }, imgs, h('div', { class: 'gallery__shade' }),
+        h('div', { class: 'gallery__info' }, h('h2', { text: t('srvp.title') }),
+          h('span', { class: 'gallery__host', text: d.server.host + ':' + d.server.port }), serverChip(d)),
         h('img', { class: 'gallery__marca', src: 'assets/marca.webp', alt: '' }), dots)),
-      panel('p-lore', 'globe', t('srvp.title'), d.server.host + ':' + d.server.port,
-        serverChip(d),
-        h('div', { class: 'lore' }, h('h3', { text: t('lore.title') }), lore.map((pp) => h('p', { text: pp })))));
+      panel('p-lore', 'globe', t('lore.title'), t('srvp.sub'),
+        h('div', { class: 'lore' }, lore.map((pp) => h('p', { text: pp })))));
   }
 
   /* ---------- bienvenida ---------- */
@@ -469,6 +487,7 @@
     v.replaceChildren(views[S.view](d));
     v.dataset.view = S.view;
     applyBars();
+    fitHex();
   }
 
   /* ---------- arranque ---------- */

@@ -12,6 +12,7 @@ import webbrowser
 
 import webview
 
+from swl.backup import BackupSession
 from swl import (__version__, account, collection, config, flow, i18n_out, launch, modorder, ram, repair,
                  serverquery, steam, support, system_info, zombiebuddy)
 
@@ -293,7 +294,11 @@ class Api:
         try:
             account.write_game_account(srv["name"], srv["host"], int(srv["port"]), st["username"], pwd_hash,
                                        bool(st.get("remember", True)))
-            launch.play(steam.get_steam_path(), srv["host"], int(srv["port"]))
+            if modorder.ensure_mod(launch.AUTOLOGIN_MOD, BackupSession()):
+                write_log("play: activado " + launch.AUTOLOGIN_MOD + " en default.txt")
+            launch.write_ticket(srv["name"], srv["host"], int(srv["port"]), st["username"], pwd_hash)
+            launch.wipe_ticket_later()
+            launch.play(steam.get_steam_path())
         except Exception as e:  # noqa: BLE001
             write_log("play: " + traceback.format_exc())
             return {"ok": False, "error": str(e)}

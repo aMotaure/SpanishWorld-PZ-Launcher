@@ -87,8 +87,8 @@
       if (!AC || this.ctx) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.07;
-      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+      this.master.gain.value = 0.11;
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500;
       this.master.connect(lp).connect(this.ctx.destination);
       this.next = this.ctx.currentTime + 0.1;
       this.schedule();
@@ -105,21 +105,57 @@
       car.connect(g).connect(this.master);
       car.start(time); mod.start(time); car.stop(time + dur + 0.05); mod.stop(time + dur + 0.05);
     },
+    // onda cuadrada chiptune con envolvente corta
+    sq(freq, time, dur, vol, type) {
+      const c = this.ctx; const o = c.createOscillator(); const g = c.createGain();
+      o.type = type || 'square'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, time); g.gain.linearRampToValueAtTime(vol, time + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, time + dur);
+      o.connect(g).connect(this.master); o.start(time); o.stop(time + dur + 0.03);
+    },
+    noise(time, dur, vol, hp) {
+      const c = this.ctx;
+      if (!this.nbuf) {
+        this.nbuf = c.createBuffer(1, c.sampleRate * 0.3, c.sampleRate);
+        const d = this.nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const src = c.createBufferSource(); src.buffer = this.nbuf;
+      const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+      const g = c.createGain(); g.gain.setValueAtTime(vol, time); g.gain.exponentialRampToValueAtTime(0.0008, time + dur);
+      src.connect(f).connect(g).connect(this.master); src.start(time); src.stop(time + dur + 0.02);
+    },
+    kick(time) {
+      const c = this.ctx; const o = c.createOscillator(); const g = c.createGain();
+      o.frequency.setValueAtTime(140, time); o.frequency.exponentialRampToValueAtTime(42, time + 0.16);
+      g.gain.setValueAtTime(0.55, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
+      o.connect(g).connect(this.master); o.start(time); o.stop(time + 0.25);
+    },
     schedule() {
-      // 65 BPM, corcheas de ~0,46 s; motivo menor y repetitivo, pocas notas
-      const beat = 60 / 65 / 2;
-      const lead = [440, 0, 523.25, 0, 493.88, 0, 0, 0, 440, 0, 392, 0, 415.3, 0, 0, 0];
-      const bass = [55, 55, 55, 55, 52, 52, 49, 49];
-      while (this.next < this.ctx.currentTime + 0.4) {
-        const s = this.step % 64;
-        if (s % 8 === 0) this.fm(bass[(s / 8) % 8], this.next, beat * 7.5, 0.5, 1.2, 0.5);
-        const n = lead[s % 16];
-        if (n && (s < 32 || s % 4 === 0)) this.fm(n / 2, this.next, beat * 3.5, 3.01, 1.6, 0.18);
-        if (s % 16 === 12) this.fm(1760, this.next, 0.9, 7.03, 0.4, 0.03);
-        this.next += beat;
+      // synthwave pixel a 100 BPM (semicorcheas): La m - Fa - Do - Sol, bajo pulsante, arpegio y melodia ligera
+      const s16 = 60 / 100 / 4;
+      const chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]];
+      const roots = [55, 43.65, 65.41, 49];
+      const melody = [659.25, 0, 0, 587.33, 0, 0, 523.25, 0, 587.33, 0, 0, 0, 0, 0, 0, 0,
+        523.25, 0, 0, 440, 0, 0, 392, 0, 440, 0, 0, 0, 0, 0, 0, 0,
+        392, 0, 0, 440, 0, 0, 523.25, 0, 659.25, 0, 0, 587.33, 0, 0, 0, 0,
+        587.33, 0, 0, 523.25, 0, 0, 493.88, 0, 392, 0, 0, 0, 0, 0, 0, 0];
+      while (this.next < this.ctx.currentTime + 0.3) {
+        const s = this.step % 256;           // 16 compases de 16 semicorcheas
+        const bar = Math.floor(s / 16) % 4;
+        const beat = s % 16;
+        const ch = chords[bar];
+        if (beat % 2 === 0) this.fm(roots[bar], this.next, s16 * 1.8, 1, 1.4, 0.32);           // bajo FM en corcheas
+        this.sq(ch[beat % 3] * 2, this.next, s16 * 0.9, 0.035);                                // arpegio
+        const phrase = Math.floor(s / 64);
+        const m = melody[s % 64];
+        if (m && phrase % 2 === 1) this.sq(m, this.next, s16 * 3.2, 0.05, 'triangle');      // melodia en frases alternas
+        if (beat === 0 || beat === 8) this.kick(this.next);
+        if (beat === 4 || beat === 12) this.noise(this.next, 0.14, 0.18, 1800);               // caja
+        if (beat % 2 === 1) this.noise(this.next, 0.035, 0.05, 7000);                          // charles
+        this.next += s16;
         this.step++;
       }
-      this.timer = setTimeout(() => this.schedule(), 120);
+      this.timer = setTimeout(() => this.schedule(), 90);
     },
     stopAll() {
       if (this.usingFile && this.file) { this.file.pause(); this.usingFile = false; }

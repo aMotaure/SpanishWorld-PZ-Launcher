@@ -1,17 +1,66 @@
-"""Arrancar el juego a traves de Steam y entrar directo al servidor."""
+"""Arrancar el juego a traves de Steam y entrar directo al servidor.
+
+La entrada directa la hace el mod SW_AutologinLauncher (pack Nucleo): el launcher deja en
+Zomboid/Lua/SWLauncher_connect.txt un aviso de UN SOLO USO que caduca a los 2 minutos, con el
+servidor y la cuenta de ESTE jugador; el mod lo lee en el menu principal, lo vacia y conecta.
+Sin +connect: esa ruta abre la ventana de usuario y contrasena del juego.
+"""
 
 from __future__ import annotations
 
 import os
 import subprocess
+import threading
+import time
+
+TICKET_NAME = "SWLauncher_connect.txt"
+TICKET_TTL_S = 180
+AUTOLOGIN_MOD = "SW_AutologinLauncher"
 
 
-def play(steam_path: str | None, host: str, port: int) -> None:
-    """Steam -applaunch 108600 +connect host:port (la cuenta guardada rellena el usuario)."""
-    args = ["+connect", f"{host}:{port}"]
+def ticket_path() -> str:
+    return os.path.join(os.path.expanduser("~"), "Zomboid", "Lua", TICKET_NAME)
+
+
+def _clean(v: object) -> str:
+    return str(v).replace("\r", "").replace("\n", "")
+
+
+def write_ticket(name: str, host: str, port: int, user: str, pwd_hash: str, server_password: str = "") -> str:
+    path = ticket_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    lines = ["v=1", f"issued={int(time.time() * 1000)}", f"name={_clean(name)}", f"host={_clean(host)}",
+             f"port={int(port)}", f"user={_clean(user)}", f"hash={_clean(pwd_hash)}",
+             f"spass={_clean(server_password)}"]
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(tmp, path)
+    return path
+
+
+def wipe_ticket() -> None:
+    try:
+        path = ticket_path()
+        if os.path.isfile(path) and os.path.getsize(path) > 0:
+            with open(path, "w", encoding="utf-8"):
+                pass
+    except OSError:
+        pass
+
+
+def wipe_ticket_later(seconds: int = TICKET_TTL_S) -> None:
+    def run() -> None:
+        time.sleep(seconds)
+        wipe_ticket()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def play(steam_path: str | None) -> None:
+    """Abre Project Zomboid a traves de Steam (sin +connect)."""
     exe = os.path.join(steam_path, "steam.exe") if steam_path else None
     if exe and os.path.isfile(exe):
-        subprocess.Popen([exe, "-applaunch", "108600", *args], close_fds=True,
+        subprocess.Popen([exe, "-applaunch", "108600"], close_fds=True,
                          creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
         return
     os.startfile("steam://rungameid/108600")  # type: ignore[attr-defined]

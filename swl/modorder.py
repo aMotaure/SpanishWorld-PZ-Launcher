@@ -67,3 +67,15 @@ def write(server_mods: list[str], backup: BackupSession, path: str | None = None
     backup.save(path)
     atomic_write(path, render(mods).encode("utf-8"))
     return True
+
+
+def ensure_mod(mod_id: str, backup: BackupSession, path: str | None = None) -> bool:
+    """Anade un mod al final de default.txt si no esta (sin tocar el resto). True si lo anade."""
+    path = path or default_txt_path()
+    current = read_current(path)
+    if mod_id in current:
+        return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    backup.save(path)
+    atomic_write(path, render(current + [mod_id]).encode("utf-8"))
+    return True
