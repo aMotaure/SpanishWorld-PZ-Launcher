@@ -9,6 +9,8 @@
   Un botón para dejarlo todo listo y otro para entrar a jugar.
 </p>
 
+<h2 align="center">⬇️ <a href="https://github.com/aMotaure/SpanishWorld-PZ-Launcher/releases/latest/download/SpanishWorldLauncher.exe">DESCARGA AQUÍ</a> ⬇️</h2>
+
 <p align="center">
   <a href="../../releases/latest"><img alt="Descargar" src="https://img.shields.io/badge/DESCARGAR-SpanishWorldLauncher.exe-7A12E0?style=for-the-badge"></a>
   <a href="https://discord.gg/XVmdp2uetP"><img alt="Discord" src="https://img.shields.io/badge/Discord-Spanish%20World-02C2E4?style=for-the-badge&logo=discord&logoColor=white"></a>
