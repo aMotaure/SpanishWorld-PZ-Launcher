@@ -140,7 +140,8 @@ class Api:
             info = serverquery.query(srv["host"], int(srv["port"]), timeout=1.5)
             self._server_info = (time.monotonic(), info)
         expected = str(srv.get("steam_id") or "")
-        genuine = None if info is None or info.steam_id is None or not expected else str(info.steam_id) == expected
+        genuine = (str(info.steam_id) == expected) if (info is not None and expected
+                                                         and serverquery.persistent_id(info.steam_id)) else None
         return {"name": srv["name"], "host": srv["host"], "port": srv["port"],
                 "online": None if info is None else True,
                 "players": None if info is None else info.players,
@@ -285,7 +286,7 @@ class Api:
         expected = str(srv.get("steam_id") or "")
         if expected:
             info = serverquery.query(srv["host"], int(srv["port"]))
-            if info is not None and info.steam_id is not None and str(info.steam_id) != expected:
+            if info is not None and serverquery.persistent_id(info.steam_id) and str(info.steam_id) != expected:
                 write_log(f"play: BLOQUEADO, SteamID del servidor {info.steam_id} != {expected}")
                 return {"ok": False, "error": "El servidor que responde en esa dirección NO es Spanish World "
                                               "(identidad distinta). Por seguridad no se conecta. Avisa en Discord."}

@@ -15,6 +15,12 @@ from dataclasses import dataclass
 _REQ = b"\xff\xff\xff\xffTSource Engine Query\x00"
 
 
+def persistent_id(steam_id: int | None) -> bool:
+    """Solo un SteamID de servidor persistente (tipo 3, con token GSLT) sirve para fijar identidad.
+    Los anonimos (tipo 4) cambian en cada reinicio del servidor."""
+    return steam_id is not None and ((steam_id >> 52) & 0xF) == 3
+
+
 @dataclass
 class ServerInfo:
     name: str

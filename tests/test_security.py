@@ -104,3 +104,12 @@ class SecurityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServerIdentityTest(unittest.TestCase):
+    def test_anonymous_ids_are_not_pinned(self) -> None:
+        from swl import serverquery
+        self.assertFalse(serverquery.persistent_id(90298571265445908))   # anonimo (tipo 4), cambia al reiniciar
+        self.assertFalse(serverquery.persistent_id(90298581982116884))
+        self.assertTrue(serverquery.persistent_id((1 << 56) | (3 << 52) | 12345))  # persistente (tipo 3)
+        self.assertFalse(serverquery.persistent_id(None))
