@@ -17,7 +17,7 @@ from .backup import BackupSession
 
 STEPS: list[tuple[str, str]] = [
     ("checks", "Comprobaciones previas"),
-    ("collection", "Mods de la coleccion"),
+    ("collection", "Mods de la colección"),
     ("zombiebuddy", "ZombieBuddy"),
     ("ram", "Memoria RAM"),
     ("approvals", "Aprobaciones de ZombieBuddy"),
@@ -58,11 +58,11 @@ def _checks(ctx: Context) -> None:
     ctx.libs = steam.get_libraries(steam.get_steam_path())
     ctx.game = ctx.opts.game_dir or steam.find_game(ctx.libs)
     if not ctx.game or not steam.is_valid_game_dir(ctx.game):
-        raise StepError("No encuentro Project Zomboid. Instalalo desde Steam o elige su carpeta.")
+        raise StepError("No encuentro Project Zomboid. Instálalo desde Steam o elige su carpeta.")
     if steam.is_game_running():
         raise StepError("Cierra Project Zomboid antes de continuar.")
     if not steam.is_steam_running():
-        raise StepError("Abre Steam e inicia sesion antes de continuar.")
+        raise StepError("Abre Steam e inicia sesión antes de continuar.")
     ctx.log.append(f"juego: {ctx.game}")
 
 
@@ -70,7 +70,7 @@ def _collection(ctx: Context) -> None:
     ctx.ids = collection.items(ctx.cfg["collection_id"])
     status = steam.workshop_status(ctx.libs, ctx.ids)
     if all(s.state == "ok" for s in status.values()):
-        ctx.log.append(f"coleccion: {len(ctx.ids)} mods ya al dia")
+        ctx.log.append(f"coleccion: {len(ctx.ids)} mods ya al día")
         return
     if ctx.opts.open_collection:
         collection.open_in_steam(ctx.cfg["collection_id"])
@@ -83,7 +83,7 @@ def _collection(ctx: Context) -> None:
             ctx.log.append(f"coleccion: {len(ctx.ids)} mods descargados")
             return
         if ctx.cancelled():
-            raise StepError("Instalacion cancelada.")
+            raise StepError("Instalación cancelada.")
         if ctx.confirmed_subscribed() and not any(
                 w in missing for w in ctx.cfg["zombiebuddy"]["workshop_ids"][:1]):
             ctx.log.append(f"coleccion: el jugador sigue con {len(missing)} mods pendientes")
@@ -117,7 +117,7 @@ def _approvals(ctx: Context, bk: BackupSession) -> None:
 def _modorder(ctx: Context, bk: BackupSession) -> None:
     mods = ctx.cfg.get("server_mods") or []
     if not mods:
-        ctx.log.append("orden de mods: sin lista en la configuracion, no se toca")
+        ctx.log.append("orden de mods: sin lista en la configuración, no se toca")
         return
     changed = modorder.write(mods, bk)
     ctx.log.append(f"orden de mods: {len(modorder.normalize(mods))} mods" + ("" if changed else " (ya estaba)"))
@@ -129,7 +129,7 @@ def _account(ctx: Context) -> None:
     st = account.load_settings()
     user, h = st.get("username"), st.get("pwd_hash")
     if not (user and h):
-        ctx.log.append("cuenta: pendiente (se pide en la pestana Cuenta antes de jugar)")
+        ctx.log.append("cuenta: pendiente (se pide en la pestaña Cuenta antes de jugar)")
         return
     srv = ctx.cfg["server"]
     account.write_game_account(srv["name"], srv["host"], int(srv["port"]), user, h, bool(st.get("remember", True)))
@@ -143,8 +143,8 @@ def _verify(ctx: Context) -> None:
         raise StepError("ZombieBuddy no ha quedado bien instalado.")
     xms, xmx, n = ram.current(ctx.game)
     if n != 2 or xmx != ctx.opts.xmx_gb * 1024:
-        raise StepError("La memoria del juego no ha quedado como se pidio.")
-    ctx.log.append("verificacion: correcta")
+        raise StepError("La memoria del juego no ha quedado como se pidió.")
+    ctx.log.append("verificación: correcta")
 
 
 def run(ctx: Context) -> bool:

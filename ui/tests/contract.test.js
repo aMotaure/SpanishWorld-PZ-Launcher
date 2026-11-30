@@ -26,6 +26,8 @@ for (const language of ['es','en']) {
   assert.equal(state.server.name, 'Spanish World');
   assert.equal(state.server.host, 'spanishworld.ddns.net');
   assert.equal(state.server.port, 16261);
+  assert.equal(state.system.disk_free_gb, 312);
+  assert.equal(state.system.disk_total_gb, 1000);
 
   assert.match(cssSource, /grid-template-rows:\s*184px 94px 248px/);
   assert.match(cssSource, /\.home-dashboard[^}]*gap:\s*12px/);
@@ -71,6 +73,23 @@ for (const language of ['es','en']) {
   assert.match(cssSource, /\.loading-carousel-layer[^}]*transition:\s*opacity 1\.5s/);
   assert.match(cssSource, /@keyframes\s+loadingKenBurns/);
   assert.match(cssSource, /@media\(prefers-reduced-motion:reduce\)[^{]*\{[^}]*\.loading-carousel-layer/s);
+
+  // V8: server lore owns the loading-art gallery; install uses a transparent canvas scene.
+  assert.match(appSource, /server:renderServer/);
+  assert.match(appSource, /id="zombie-canvas"/);
+  assert.match(appSource, /imageSmoothingEnabled\s*=\s*false/);
+  assert.match(appSource, /requestAnimationFrame/);
+  assert.match(appSource, /logo_512\.png/);
+  assert.match(appSource, /zombi-obrero\.png/);
+  assert.match(appSource, /screen.*server/s);
+  assert.match(cssSource, /\.synth-grid/);
+  assert.match(cssSource, /\.neon-panel/);
+  assert.match(cssSource, /\.home-dashboard[^}]*grid-template-rows:\s*184px 94px 248px/);
+  for (const language of ['es','en']) {
+    assert.equal(catalogSandbox.window.catalogs[language].nav.server, language === 'es' ? 'Servidor' : 'Server');
+    assert.ok(catalogSandbox.window.catalogs[language].loreTitle);
+    assert.ok(catalogSandbox.window.catalogs[language].loreParagraphs.length >= 5);
+  }
 
   // V6: advanced options always use their spare vertical space for RAM guidance.
   assert.match(appSource, /d\.ram\.low_ram\?tr\('lowRam'\):tr\('ramGuidance'\)/);

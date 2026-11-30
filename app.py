@@ -85,10 +85,21 @@ class Api:
             mods_ok = bool(st.get("last_install_ok"))
             order_ok = modorder.matches(self._cfg.get("server_mods") or []) if self._cfg.get("server_mods") else True
             gpu = si.gpus[0] if si.gpus else None
+            cores, threads = system_info.cpu_threads()
+            disk_free = disk_total = None
+            try:
+                import shutil
+
+                du = shutil.disk_usage(game or os.path.expanduser("~"))
+                disk_free, disk_total = round(du.free / 1024 ** 3), round(du.total / 1024 ** 3)
+            except OSError:
+                pass
             return {
                 "version": __version__, "lang": st.get("lang"), "first_run": not st.get("lang"),
                 "system": {"cpu": si.cpu, "gpu": gpu.name if gpu else "?", "vram_gb": gpu.vram_gb if gpu else None,
-                           "ram_gb": si.ram_gb, "os": si.os},
+                           "ram_gb": si.ram_gb, "os": si.os,
+                           "disk_free_gb": disk_free, "disk_total_gb": disk_total,
+                           "cpu_cores": cores, "cpu_threads": threads},
                 "game": {"found": bool(game), "path": game, "running": steam.is_game_running()},
                 "steam": {"running": steam.is_steam_running()},
                 "zb": {"installed": zb_ok, "version": zb_ver},
@@ -118,7 +129,7 @@ class Api:
         opts = opts or {}
         with self._lock:
             if self._progress["running"]:
-                return {"ok": False, "error": "Ya hay una instalacion en marcha."}
+                return {"ok": False, "error": "Ya hay una instalación en marcha."}
             plan = ram.recommend(self._system().ram_gb, self._cfg)
             xms = int(opts.get("xms") or plan.xms_gb)
             xmx = int(opts.get("xmx") or plan.xmx_gb)
@@ -213,7 +224,7 @@ class Api:
         st.update({"username": username, "pwd_hash": pwd_hash, "remember": bool(remember)})
         account.save_settings(st)
         if steam.is_game_running():
-            return {"ok": True, "warning": "Se aplicara la proxima vez que abras el juego desde el launcher."}
+            return {"ok": True, "warning": "Se aplicará la próxima vez que abras el juego desde el launcher."}
         srv = self._cfg["server"]
         try:
             account.write_game_account(srv["name"], srv["host"], int(srv["port"]), username, pwd_hash, bool(remember))
@@ -227,7 +238,7 @@ class Api:
         if not (st.get("username") and st.get("pwd_hash")):
             return {"ok": False, "error": "need_account"}
         if steam.is_game_running():
-            return {"ok": False, "error": "El juego ya esta abierto."}
+            return {"ok": False, "error": "El juego ya está abierto."}
         srv = self._cfg["server"]
         try:
             account.write_game_account(srv["name"], srv["host"], int(srv["port"]), st["username"], st["pwd_hash"],
@@ -259,8 +270,13 @@ class Api:
             items = repair.run(self._cfg, st.get("xms"), st.get("xmx"), on_item)
             fixed = sum(1 for i in items if i.status == "fixed")
             errors = sum(1 for i in items if i.status == "error")
-            summary = ("Todo estaba bien." if not fixed and not errors else
-                       f"Arreglados {fixed} problemas." + (f" Quedan {errors} que tienes que revisar." if errors else ""))
+            parts: list[str] = []
+            if fixed:
+                parts.append("1 problema arreglado." if fixed == 1 else f"{fixed} problemas arreglados.")
+            if errors:
+                parts.append("1 cosa que tienes que revisar." if errors == 1
+                             else f"{errors} cosas que tienes que revisar.")
+            summary = " ".join(parts) if parts else "Todo está bien."
             if not errors:
                 st = account.load_settings()
                 st["last_install_ok"] = True
@@ -317,7 +333,7 @@ class Api:
             st["game_dir"] = path
             account.save_settings(st)
             return {"path": path}
-        return {"path": None, "error": "En esa carpeta no esta Project Zomboid." if path else None}
+        return {"path": None, "error": "En esa carpeta no está Project Zomboid." if path else None}
 
     def window_minimize(self) -> dict:
         if self._window:

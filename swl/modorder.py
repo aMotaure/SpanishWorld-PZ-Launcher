@@ -43,16 +43,25 @@ def read_current(path: str | None = None) -> list[str]:
     return re.findall(r"(?m)^\s*mod\s*=\s*(.+?)\s*,?\s*$", block.group(1))
 
 
+def merged(server_mods: list[str], current: list[str]) -> list[str]:
+    """Mods del servidor en su orden y, detras, los extra que ya tenia el jugador (no se pierden)."""
+    mods = normalize(server_mods)
+    extra = [m for m in normalize(current) if m not in set(mods)]
+    return mods + extra
+
+
 def matches(server_mods: list[str], path: str | None = None) -> bool:
-    return read_current(path) == normalize(server_mods)
+    current = read_current(path)
+    return current == merged(server_mods, current)
 
 
 def write(server_mods: list[str], backup: BackupSession, path: str | None = None) -> bool:
-    mods = normalize(server_mods)
-    if not mods:
-        raise ValueError("La lista de mods del servidor esta vacia")
+    if not normalize(server_mods):
+        raise ValueError("La lista de mods del servidor está vacía")
     path = path or default_txt_path()
-    if read_current(path) == mods:
+    current = read_current(path)
+    mods = merged(server_mods, current)
+    if current == mods:
         return False
     os.makedirs(os.path.dirname(path), exist_ok=True)
     backup.save(path)

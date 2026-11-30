@@ -133,6 +133,12 @@ class Tree(unittest.TestCase):
         self.assertFalse(modorder.write(mods, self.bk, path))
         self.assertEqual(modorder.read_current(path), ["ZombieBuddy", "ModManager", "Foo"])
         self.assertTrue(modorder.matches(mods, path))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(modorder.render(["MiModCliente", "Foo", "OtroExtra"]))
+        self.assertTrue(modorder.write(mods, self.bk, path))
+        self.assertEqual(modorder.read_current(path),
+                         ["ZombieBuddy", "ModManager", "Foo", "MiModCliente", "OtroExtra"])
+        self.assertFalse(modorder.write(mods, self.bk, path))
 
     def test_workshop_status(self) -> None:
         acf = os.path.join(self.lib, "steamapps", "workshop", "appworkshop_108600.acf")

@@ -89,7 +89,7 @@ def validate(username: str, password: str) -> str | None:
     if len(username.strip()) > 32:
         return "El nombre de usuario es demasiado largo."
     if not password:
-        return "Escribe una contrasena."
+        return "Escribe una contraseña."
     return None
 
 

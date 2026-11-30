@@ -48,9 +48,9 @@ def _last_console_problem() -> str | None:
         f.seek(max(0, os.path.getsize(path) - 2_000_000))
         text = f.read()
     if "OutOfMemoryError" in text:
-        return "La ultima partida se quedo sin memoria (OutOfMemoryError)."
+        return "La última partida se quedó sin memoria (OutOfMemoryError)."
     if re.search(r"Java mods are not allowed", text):
-        return "El servidor rechazo la conexion por mods Java."
+        return "El servidor rechazó la conexión por mods Java."
     return None
 
 
@@ -68,7 +68,7 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
     libs = steam.get_libraries(steam_path)
     game = steam.find_game(libs)
     if not game:
-        add("Juego", "error", "No encuentro Project Zomboid. Instalalo desde Steam.")
+        add("Juego", "error", "No encuentro Project Zomboid. Instálalo desde Steam.")
         return items
     add("Juego", "ok", game)
     if steam.is_game_running():
@@ -81,14 +81,14 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
         missing = [w for w, s in ws.items() if s.state != "ok"]
         if missing:
             collection.open_in_steam(cfg["collection_id"])
-            add("Mods de la coleccion", "error",
-                f"Faltan o se estan actualizando {len(missing)} mods. Se ha abierto la coleccion: pulsa "
+            add("Mods de la colección", "error",
+                f"Faltan o se están actualizando {len(missing)} mods. Se ha abierto la colección: pulsa "
                 f"'Suscribirse a todo' y espera a que Steam termine.")
         else:
-            add("Mods de la coleccion", "ok", f"{len(ids)} mods descargados y al dia.")
+            add("Mods de la colección", "ok", f"{len(ids)} mods descargados y al día.")
     except (OSError, RuntimeError) as e:
         ws, ids = {}, []
-        add("Mods de la coleccion", "error", f"No se pudo consultar Steam: {e}")
+        add("Mods de la colección", "error", f"No se pudo consultar Steam: {e}")
 
     try:
         before = zombiebuddy.status(game, libs, cfg)
@@ -96,7 +96,7 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
         if changes:
             add("ZombieBuddy", "fixed", "; ".join(changes))
         else:
-            add("ZombieBuddy", "ok", f"Version {before.installed_version or '?'} bien instalada.")
+            add("ZombieBuddy", "ok", f"Versión {before.installed_version or '?'} bien instalada.")
     except (OSError, RuntimeError, ValueError) as e:
         add("ZombieBuddy", "error", str(e))
 
@@ -132,14 +132,14 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
         n = approvals.apply(p, bk, flip_denied=True)
         if n:
             add("Aprobaciones de ZombieBuddy", "fixed",
-                f"{len(p.to_add)} aprobadas y {len(p.denied)} que habias denegado, corregidas.")
+                f"{len(p.to_add)} aprobadas y {len(p.denied)} que habías denegado, corregidas.")
         else:
             add("Aprobaciones de ZombieBuddy", "ok", f"{p.already} mods Java aprobados.")
 
     mods = cfg.get("server_mods") or []
     if mods:
         if modorder.write(mods, bk):
-            add("Orden de mods", "fixed", "Lista de mods del menu restaurada al orden del servidor.")
+            add("Orden de mods", "fixed", "Mods del servidor puestos en su orden (tus mods extra se conservan).")
         else:
             add("Orden de mods", "ok", "Igual que el servidor.")
 
@@ -154,7 +154,7 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
                                        bool(st.get("remember", True)))
             add("Cuenta", "fixed", f"Usuario {user} guardado otra vez en el juego.")
     else:
-        add("Cuenta", "error", "Aun no has puesto tu usuario y contrasena en la pestana Cuenta.")
+        add("Cuenta", "error", "Aún no has puesto tu usuario y contraseña en la pestaña Cuenta.")
 
     free_gb = shutil.disk_usage(game).free / 1024 ** 3
     if free_gb < 5:
@@ -164,5 +164,5 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
 
     problem = _last_console_problem()
     if problem:
-        add("Ultima partida", "error", problem + " Si vuelve a pasar, usa 'Archivos para soporte'.")
+        add("Última partida", "error", problem + " Si vuelve a pasar, usa 'Archivos para soporte'.")
     return items

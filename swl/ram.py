@@ -38,11 +38,11 @@ def options(plan: RamPlan) -> list[int]:
 
 def validate(xms_gb: int, xmx_gb: int, plan: RamPlan) -> str | None:
     if xms_gb > xmx_gb:
-        return "El minimo no puede ser mayor que el maximo."
+        return "El mínimo no puede ser mayor que el máximo."
     if xmx_gb > plan.max_allowed_gb:
-        return f"El maximo no puede pasar de {plan.max_allowed_gb} GB en este equipo."
+        return f"El máximo no puede pasar de {plan.max_allowed_gb} GB en este equipo."
     if xms_gb < 1:
-        return "El minimo tiene que ser de al menos 1 GB."
+        return "El mínimo tiene que ser de al menos 1 GB."
     return None
 
 

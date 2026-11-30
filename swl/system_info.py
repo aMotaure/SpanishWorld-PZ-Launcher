@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import platform
 from dataclasses import dataclass, field
 
@@ -44,7 +45,12 @@ def _reg(hive_name: str, key: str, value: str) -> object | None:
 
 def cpu_name() -> str:
     v = _reg("HKEY_LOCAL_MACHINE", r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString")
-    return str(v).strip() if v else platform.processor()
+    name = str(v).strip() if v else platform.processor()
+    for junk in (" Processor", " CPU"):
+        name = name.replace(junk, "")
+    import re
+
+    return re.sub(r"\s+\d+-Core\b", "", re.sub(r"\(R\)|\(TM\)", "", name)).strip()
 
 
 @dataclass
@@ -103,7 +109,31 @@ def windows_version() -> str:
         b = int(str(build))
     except (TypeError, ValueError):
         return platform.platform()
-    return f"Windows {'11' if b >= 22000 else '10'} (build {b})"
+    edition = str(_reg("HKEY_LOCAL_MACHINE", r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID") or "")
+    edition = {"Professional": "Pro", "Core": "Home", "CoreSingleLanguage": "Home",
+               "Enterprise": "Enterprise", "Education": "Education"}.get(edition, edition)
+    bits = "64 bits" if platform.machine().endswith("64") else "32 bits"
+    return f"Windows {'11' if b >= 22000 else '10'} {edition} ({bits})".replace("  ", " ")
+
+
+def cpu_threads() -> tuple[int | None, int | None]:
+    """(nucleos fisicos, hilos) via GetLogicalProcessorInformation."""
+    threads = os.cpu_count()
+    try:
+        import ctypes.wintypes as wt
+
+        class _Info(ctypes.Structure):
+            _fields_ = [("mask", ctypes.c_size_t), ("rel", wt.DWORD), ("pad", ctypes.c_ubyte * 16)]
+
+        size = wt.DWORD(0)
+        ctypes.windll.kernel32.GetLogicalProcessorInformation(None, ctypes.byref(size))
+        buf = (_Info * (size.value // ctypes.sizeof(_Info)))()
+        if ctypes.windll.kernel32.GetLogicalProcessorInformation(buf, ctypes.byref(size)):
+            cores = sum(1 for i in buf if i.rel == 0)  # RelationProcessorCore
+            return cores or None, threads
+    except (AttributeError, OSError, ValueError):
+        pass
+    return None, threads
 
 
 @dataclass
