@@ -1,216 +1,82 @@
 (() => {
-  'use strict';
-  const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const icons={home:'⌂',install:'⇩',account:'♙',repair:'⌁',support:'♧',server:'◎',cpu:'▣',ram:'▥',gpu:'▧',os:'⊞',disk:'▱',folder:'▭',eye:'◉'};
-  const S={lang:'es',view:'home',data:null,progress:null,repair:null,support:null,poll:null,firstPaint:true}; // Todo listo
-  const LOADING_IMAGES=['carga_01.jpg','carga_02.jpg','carga_03.jpg','carga_04.jpg','carga_05.jpg','carga_06.jpg','carga_07.jpg','carga_08.jpg','carga_09.jpg','carga_10.jpg','carga_11.jpg','carga_12.jpg','carga_13.jpg','carga_14.jpg'];
-  const CAROUSEL_INTERVAL=7000,CAROUSEL_FADE=1500;
-  const carousel={index:0,timer:null};
-  const tr=key=>key.split('.').reduce((o,k)=>o?.[k],window.catalogs[S.lang])??key;
-  const api=()=>window.pywebview?.api||window.launcherMock;
-  async function call(name,...args){try{return await api()[name](...args)}catch(e){toast(e?.message||tr('error'),'error');throw e}}
-  function toast(message,type='info'){const n=document.createElement('div');n.className='toast '+type;n.textContent=message;$('#toast-region').append(n);setTimeout(()=>n.remove(),3500)}
-  function panel(cls,title,subtitle,icon,body){return `<section class="neon-panel ${cls}"><header class="panel-head"><i>${icons[icon]||icon}</i><div><h2>${title}</h2><p>${subtitle}</p></div><b>///</b></header><div class="panel-body">${body}</div></section>`}
-  function renderChrome(){
-    const items=['home','install','account','repair','support','server'];
-    $('#nav').innerHTML=items.map(k=>`<button data-view="${esc(k)}" class="${esc(S.view===k?'active':'')}" title="${esc(tr('nav.'+k))}"><i>${icons[k]||''}</i><span>${esc(tr('nav.'+k))}</span></button>`).join('');
-    $$('#nav button').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
-    $('#lang-toggle').innerHTML=`<b class="${esc(S.lang==='es'?'on':'')}">ES</b><b class="${esc(S.lang==='en'?'on':'')}">EN</b>`;
-    $('#audio-toggle').textContent='◖';
-    renderSocials();
-  }
-  function renderSocials(){
-    if(!S.data)return;
-    const short={discord:'D',youtube:'▶',instagram:'◎',tiktok:'♪'};
-    $('#socials').innerHTML=Object.entries(S.data.links).map(([n,u])=>`<button data-url="${esc(u)}" title="${esc(n)}">${esc(short[n]||'')}</button>`).join('');
-    $$('#socials button').forEach(b=>b.addEventListener('click',()=>call('open_url',b.dataset.url)));
-  }
-  function navigate(view){
-    clearTimeout(S.poll); clearTimeout(carousel.timer); stopZombieScene();
-    S.view=view; render();
-  }
-  function render(){
-    renderChrome();
-    const renders={home:renderHome,install:renderInstall,account:renderAccount,repair:renderRepair,support:renderSupport,server:renderServer};
-    $('#view').innerHTML=renders[S.view]();
-    bindView();
-    if(S.firstPaint){S.firstPaint=false;requestAnimationFrame(()=>$('#app').classList.remove('is-loading'))}
-  }
-  function hardwareRow(icon,label,value){return `<div class="hardware-row"><i>${icons[icon]}</i><strong>${label}</strong><span title="${esc(value)}">${esc(value)}</span><b>✓</b></div>`}
-  // Contract-compatible helper retained for downstream skin extensions.
-  function spec(icon,label,value,plainValue=value){return `<div class="spec"><i>${icon}</i><div><span>${label}</span><strong class="spec-value" title="${escapeHtml(plainValue)}">${value}</strong></div></div>`}
-  const escapeHtml=esc;
-  function accountFields(compact=false){
-    const a=S.data.account;
-    return `<form id="account-form" class="account-fields ${compact?'compact':''}">
-      <label><b>${tr('user')}</b><span><i>♙</i><input name="username" value="${esc(a.username)}" placeholder="${tr('userPlaceholder')}" autocomplete="username"></span></label>
-      <label><b>${tr('password')}</b><span><i>♙</i><input name="password" type="password" placeholder="${a.has_password?'••••••••':tr('password')}" autocomplete="current-password"><button id="show-password" type="button">${icons.eye}</button></span></label>
-      <div class="account-foot"><label class="check"><input name="remember" type="checkbox" ${a.remember?'checked':''}><i>✓</i><span>${tr('remember')}</span></label><em>ⓘ ${tr('localOnly')}</em><button class="save-account" type="submit">${tr('save')}</button></div>
-    </form>`;
-  }
-  function renderHome(){
-    const d=S.data,ready=d.ready_to_play,running=d.install_running;
-    const primary=ready?tr('play'):running?tr('continue'):tr('install');
-    const hardware=[
-      hardwareRow('cpu','CPU',`${d.system.cpu} (${d.system.cpu_cores} núcleos, ${d.system.cpu_threads} hilos)`),
-      hardwareRow('ram','RAM',`${d.system.ram_gb} GB DDR4`),
-      hardwareRow('gpu','GPU',`${d.system.gpu} (${d.system.vram_gb} GB)`),
-      hardwareRow('os',tr('system'),d.system.os),
-      hardwareRow('disk',tr('space'),`${d.system.disk_free_gb} GB ${tr('freeOf')} ${d.system.disk_total_gb} GB (SSD)`)
-    ].join('');
-    const seal=`<div class="ready-seal"><i>✓</i><strong>${tr('readySeal')}</strong><span>${tr('readyCopy')}</span></div>`;
-    const systemPanel=panel('hardware',tr('team'),tr('teamCopy'),'home',`<div class="hardware-content"><div class="hardware-table">${hardware}</div>${seal}</div>`);
-    const accountPanel=panel('home-account',tr('account'),tr('accountSubtitle'),'account',accountFields(true));
-    return `<div class="home-dashboard">
-      <div class="home-row home-row-top">${systemPanel}${accountPanel}</div>
-      <section class="launch-strip"><i class="slashes left">///</i><button id="main-action" class="mega-action"><span>${ready?'▶':'⇩'}</span><strong>${primary}</strong></button><button id="secondary-action" class="outline-action">⇩ ${ready?tr('install'):tr('repair')}</button><i class="slashes right">///</i><p><b>✓</b> SpanishWorld v${esc(d.version)} · ${ready?tr('ready'):tr('missing')} · ${esc(d.server.host)}</p></section>
-      <div class="home-row home-row-bottom">${advanced()}${toolsPanel()}</div>
-    </div>`;
-  }
-  function advanced(){
-    const d=S.data,rec=d.ram.recommended,cur=d.ram.current||rec;
-    const opts=(selected,key)=>d.ram.options.map(v=>`<option value="${v}" ${v===selected?`data-${key}="1" selected`:''}>${v} GB${v===rec.xmx?' · '+tr('recommended'):''}</option>`).join('');
-    const badge=d.game.found?`<span class="path-detected">✓ ${S.lang==='es'?'Detectado automáticamente en Steam':'Auto-detected from Steam'}</span>`:`<span class="path-missing">${S.lang==='es'?'No encontramos Project Zomboid en Steam. Instálalo desde Steam o elige la carpeta.':'Project Zomboid was not found in Steam. Install it or choose its folder.'}</span>`;
-    return panel('advanced',tr('advanced'),tr('advancedCopy'),'repair',`<div class="ram-line"><label><i>▥</i><b>${tr('minRam')}</b><select id="xms">${opts(cur.xms,'xms')}</select></label><label><i>▥</i><b>${tr('maxRam')}</b><select id="xmx">${opts(cur.xmx,'xmx')}</select></label><span>✓ ${tr('recommended')}</span></div><div class="ram-guidance ${d.ram.low_ram?'inline-warning':''}">⚠ ${d.ram.low_ram?tr('lowRam'):tr('ramGuidance')}</div><label class="path-label"><i>${icons.folder}</i><b>${tr('gamePath')}</b><input id="game-path" title="${esc(d.game.path||'')}" value="${esc(d.game.path||'')}" readonly><button id="change-path" class="${d.game.found?'':'prominent'}">${icons.folder} ${d.game.found?tr('change'):(S.lang==='es'?'Elegir carpeta':'Choose folder')}</button>${badge}</label>`);
-  }
-  function toolsPanel(){return panel('tools-panel',tr('tools'),tr('toolsCopy'),'repair',`<div class="tool-list"><button data-view="repair"><i>⌁</i><span><b>${tr('repairInstall')}</b><small>${tr('repairCopyShort')}</small></span><em>›</em></button><button data-view="support"><i>▤</i><span><b>${tr('supportFiles')}</b><small>${tr('supportCopyShort')}</small></span><em>›</em></button></div>`)}
-  function pagePanel(cls,title,subtitle,icon,body){return `<div class="page-wrap">${panel(cls,title,subtitle,icon,body)}</div>`}
-  function renderAccount(){return pagePanel('standalone account-page',tr('account'),tr('accountHelp'),'account',`<div class="large-logo"><img src="assets/logo_512.png" alt=""></div>${accountFields()}`)}
-  function emptyProgress(){return {percent:0,steps:Object.keys(window.catalogs.es.steps).map(key=>({key,status:'pending',detail:''})),log:[]}}
-  function renderInstall(){
-    const p=S.progress||emptyProgress();
-    const current=p.steps.find(x=>x.status==='running'||x.status==='error');
-    const scene=p.waiting_subscription?collection():`<div class="install-stage"><canvas id="zombie-canvas" width="720" height="455" aria-label="${tr('installScene')}"></canvas><div class="install-percent"><strong>${p.percent}</strong><span>%</span><p>${current?tr('steps.'+current.key):tr('installTitle')}</p></div></div>`;
-    return `<div class="install-layout"><section class="neon-panel install-main"><header class="scene-title"><span>PROTOCOL // 02</span><h1>${tr('installTitle')}</h1><p>${tr('installCopy')}</p></header>${scene}${p.error?errorBox(p):''}</section>${timeline(p)}</div>`;
-  }
-  function timeline(p){return panel('timeline',tr('timeline'),tr('timelineCopy'),'install',`<ol>${p.steps.map((s,i)=>`<li class="${s.status}"><i>${s.status==='done'?'✓':i+1}</i><div><b>${tr('steps.'+s.key)}</b><span>${tr('status.'+s.status)}</span></div></li>`).join('')}</ol><details><summary>${tr('log')}</summary><pre>${(p.log||[]).map(esc).join('\n')}</pre></details>`)}
-  function collection(){const labels=[tr('addSubscriptions'),tr('overwriteSubscriptions')];return `<div class="collection"><h2>${tr('collectionTitle')}</h2><p>${tr('collectionCopy')}</p><div class="collection-art"><div class="workshop-illustration"><b>${tr('workshopCollection')}</b><i class="mod-thumb"></i><i class="neon-ring"></i><i class="guide-cursor"></i></div><div class="modal-illustration"><b>${tr('subscriptionQuestion')}</b><small>${labels.join(' · ')}</small><i class="neon-ring"></i><i class="guide-cursor"></i></div></div><button class="secondary-action">${tr('openCollection')}</button><button class="primary-small">${tr('subscribed')}</button></div>`}
-  function errorBox(p){return `<div class="error-box"><b>!</b><p>${esc(p.error)}</p><button class="primary-small">${tr('retry')}</button><button class="secondary-action">${tr('supportFiles')}</button></div>`}
-  function renderRepair(){
-    const r=S.repair;
-    if(!r)return pagePanel('standalone repair-start',tr('repairTitle'),tr('repairCopy'),'repair',`<div class="feature-symbol">⌁</div><button class="neon-cta">${tr('scan')}</button>`);
-    if(r.running)return pagePanel('standalone',tr('scanning'),esc(r.summary),'repair','<div class="scanner">⌁</div>');
-    const rank={error:0,fixed:1,ok:2},items=[...r.items].sort((a,b)=>rank[a.status]-rank[b.status]),count=status=>r.items.filter(item=>item.status===status).length;
-    return pagePanel('standalone report-view',esc(r.summary),tr('repairCopy'),'repair',`<div class="repair-counts"><span>✓ ${count('ok')} bien</span><span>↻ ${count('fixed')} arreglado</span><span>! ${count('error')} por revisar</span></div><div class="report-grid">${items.map(x=>`<div class="report-card ${x.status}"><i>${x.status==='ok'?'✓':x.status==='fixed'?'↻':'!'}</i><div><b>${esc(x.check)}</b><span title="${esc(x.detail)}">${esc(x.detail)}</span></div></div>`).join('')}</div><div class="repair-advice"><button class="neon-cta">${tr('scan')}</button></div>`);
-  }
-  function renderSupport(){
-    const s=S.support;
-    const includes=[['console.txt','el registro del juego'],['DebugLog','el registro de depuración'],['hs_err_pid','solo si el juego se cerró de golpe'],['ProjectZomboid64.json + default.txt','tu configuración'],['launcher-report.json','informe del launcher']];
-    const right=s?`<div class="support-files"><p class="support-folder" title="${esc(s.folder)}">${esc(s.folder)}</p>${s.files.map(f=>`<div class="support-file"><i>✓</i><code>${esc(f)}</code></div>`).join('')}<div class="support-actions"><button class="open-folder">${tr('folder')}</button><button class="open-discord">Discord</button></div></div>`:`<div class="support-includes"><h3>Qué se incluye</h3>${includes.map(([name,copy])=>`<div class="support-file"><i>▤</i><div><code>${name}</code><small>${copy}</small></div></div>`).join('')}<p class="privacy-note">✓ No incluye contraseñas</p></div>`;
-    return pagePanel('standalone support-page',tr('supportTitle'),tr('supportCopy'),'support',`<div class="support-guide"><h3>Estamos contigo</h3><ol><li><b>1</b>Pulsa «Preparar archivos»</li><li><b>2</b>Se abre la carpeta con un .zip</li><li><b>3</b>Pásanoslo por Discord</li></ol><button class="neon-cta">${tr('prepare')}</button><button class="open-discord secondary-action">Abrir Discord</button></div>${right}`);
-  }
-  function loadingImage(index){return `assets/${LOADING_IMAGES[index]}`}
-  function loadingCarouselMarkup(){return `<div class="loading-carousel"><div class="loading-carousel-layer is-current" style="background-image:url('${loadingImage(carousel.index)}')"></div><div class="loading-carousel-shade"></div></div><div class="loading-carousel-dots">${LOADING_IMAGES.map((_,i)=>`<button data-slide="${i}" class="${i===carousel.index?'active':''}"></button>`).join('')}</div>`}
-  function renderServer(){
-    const server=S.data.server,paragraphs=tr('loreParagraphs');
-    return `<div class="server-layout"><section class="neon-panel lore-gallery">${loadingCarouselMarkup()}<div class="gallery-caption"><span>ARCHIVE // ${String(carousel.index+1).padStart(2,'0')}</span><b>SPANISH WORLD</b></div></section><section class="neon-panel lore-copy"><header class="panel-head"><i>◎</i><div><h2>${tr('loreTitle')}</h2><p>${esc(server.name)} · ${esc(server.host)}:${esc(server.port)}</p></div><b>///</b></header><div class="lore-scroll">${paragraphs.map((p,i)=>i===3?`<h3>${esc(p)}</h3>`:`<p>${esc(p)}</p>`).join('')}<div class="server-links">${Object.keys(S.data.links).map(n=>`<button data-url="${esc(S.data.links[n])}">${n}</button>`).join('')}</div></div></section></div>`;
-  }
-  function preloadLoadingImage(index,ready){const image=new Image();image.onload=ready;image.src=loadingImage(index)}
-  function showLoadingSlide(index){carousel.index=index;render()}
-  function scheduleCarousel(){clearTimeout(carousel.timer);if(S.view!=='server'||document.hidden)return;carousel.timer=setTimeout(()=>showLoadingSlide((carousel.index+1)%LOADING_IMAGES.length),CAROUSEL_INTERVAL)}
-  function bindView(){
-    $('#main-action')?.addEventListener('click',primaryAction);
-    $('#secondary-action')?.addEventListener('click',secondaryAction);
-    $$('.tool-list button').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
-    $('#change-path')?.addEventListener('click',async()=>{const r=await call('choose_game_dir');if(r?.path)$('#game-path').value=r.path});
-    $('#show-password')?.addEventListener('click',()=>{const f=$('[name=password]');f.type=f.type==='password'?'text':'password'});
-    $('#account-form')?.addEventListener('submit',saveAccount);
-    $('.collection .secondary-action')?.addEventListener('click',()=>call('open_collection'));
-    $('.collection .primary-small')?.addEventListener('click',confirmSubscribed);
-    $('.repair-start .neon-cta')?.addEventListener('click',startRepair);
-    $('.report-view .neon-cta')?.addEventListener('click',startRepair);
-    $('.support-page .neon-cta')?.addEventListener('click',collectSupport);
-    $('.open-folder')?.addEventListener('click',()=>call('open_folder',S.support.folder));
-    $$('.open-discord').forEach(button=>button.addEventListener('click',()=>call('open_url',S.data.links.discord)));
-    if(S.view==='install'&&!S.progress?.waiting_subscription)startZombieScene();
-    if(S.view==='server'){ $$('.loading-carousel-dots button').forEach(b=>b.addEventListener('click',()=>showLoadingSlide(+b.dataset.slide))); $$('.server-links button').forEach(b=>b.addEventListener('click',()=>call('open_url',b.dataset.url))); preloadLoadingImage((carousel.index+1)%14,()=>{}); scheduleCarousel() }
-  }
-  async function primaryAction(){
-    if(S.data.install_running){navigate('install');startProgressPoll();return}
-    if(!S.data.ready_to_play){await startInstall();return}
-    const form=$('#account-form');
-    if(form){const r=await saveAccount(new Event('submit'));if(r===false)return}
-    if(!S.data.account.has_password){navigate('account');return}
-    const r=await call('play'); if(r.ok)toast(tr('played')); else if(r.error)navigate('account');
-  }
-  async function secondaryAction(){if(S.data.ready_to_play){await startInstall();return}navigate('repair');await startRepair()}
-  async function saveAccount(e){e?.preventDefault();const f=e?.currentTarget||$('#account-form');if(!f)return;const fd=new FormData(f),r=await call('save_account',fd.get('username')||'',fd.get('password')||'',fd.get('remember')==='on');if(f.elements.password)f.elements.password.value='';if(r.ok){S.data=await call('get_state');toast(tr('saved'));return true}toast(r.error,'error');return false}
-  async function startInstall(){const r=await call('start_install',{xms:+($('#xms')?.value||S.data.ram.recommended.xms),xmx:+($('#xmx')?.value||S.data.ram.recommended.xmx),game_dir:$('#game-path')?.value||null});if(!r.ok)return toast(r.error,'error');S.data.install_running=true;S.progress=emptyProgress();navigate('install');startProgressPoll()}
-  async function retryInstall(){await startInstall()}
-  async function confirmSubscribed(){await call('confirm_subscribed');startProgressPoll()}
-  function startProgressPoll(){clearTimeout(S.poll);const tick=async()=>{S.progress=await call('get_progress');if(S.view==='install')render();if(S.progress.finished){S.data=await call('get_state');return}S.poll=setTimeout(tick,500)};tick()}
-  async function startRepair(){S.repair={running:true,summary:tr('scanning')};render();await call('start_repair');const tick=async()=>{S.repair=await call('get_repair');render();if(S.repair.running)setTimeout(tick,500)};tick()}
-  async function collectSupport(){S.support=await call('collect_support_files');render()}
-
-  let zombieRAF=0,zombieScene=null;
-  function startZombieScene(){
-    const canvas=$('#zombie-canvas'); if(!canvas)return;
-    const ctx=canvas.getContext('2d'),sprite=new Image(),logo=new Image();
-    ctx.imageSmoothingEnabled=false;
-    zombieScene={canvas,ctx,sprite,logo,start:performance.now(),particles:[],lastHit:-1,frames:[]};
-    sprite.src='assets/zombi-obrero-8.png'; logo.src='assets/logo_512.png';
-    sprite.addEventListener('load',()=>{if(zombieScene)zombieScene.frames=measureSpriteFrames(sprite)});
-    const frame=now=>{if(!zombieScene||document.hidden)return;drawZombieScene(now);zombieRAF=requestAnimationFrame(frame)};
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches){Promise.all([waitImage(sprite),waitImage(logo)]).then(()=>drawZombieScene(zombieScene.start,true));return}
-    zombieRAF=requestAnimationFrame(frame);
-  }
-  function waitImage(img){return img.complete?Promise.resolve():new Promise(r=>{img.onload=r;img.onerror=r})}
-  function measureSpriteFrames(image){
-    const cell=443,probe=document.createElement('canvas');probe.width=cell;probe.height=cell;
-    const context=probe.getContext('2d',{willReadFrequently:true}),frames=[];
-    for(let index=0;index<8;index++){context.clearRect(0,0,cell,cell);context.drawImage(image,(index%4)*cell,Math.floor(index/4)*cell,cell,cell,0,0,cell,cell);const pixels=context.getImageData(0,0,cell,cell).data;let left=cell,top=cell,right=0,bottom=0;for(let y=0;y<cell;y++)for(let x=0;x<cell;x++)if(pixels[(y*cell+x)*4+3]>8){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y)}frames.push({sx:(index%4)*cell+left,sy:Math.floor(index/4)*cell+top,sw:right-left+1,sh:bottom-top+1,foot:bottom});}
-    return frames;
-  }
-  function stopZombieScene(){cancelAnimationFrame(zombieRAF);zombieRAF=0;zombieScene=null}
-  function drawPart(ctx,img,sx,sy,sw,sh,x,y,w,h,angle=0,pivotX=.5,pivotY=.5){
-    ctx.save();ctx.translate(x+w*pivotX,y+h*pivotY);ctx.rotate(angle);ctx.drawImage(img,sx,sy,sw,sh,-w*pivotX,-h*pivotY,w,h);ctx.restore();
-  }
-  function drawZombieScene(now,still=false){
-    const z=zombieScene;if(!z)return;const {ctx,canvas,sprite,logo}=z;
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    ctx.fillStyle='rgba(6,2,18,.2)';ctx.fillRect(0,0,canvas.width,canvas.height);
-    const t=still?0:(now-z.start)/1000,cycle=t%24,build=cycle<8,eat=cycle>=10&&cycle<21;
-    const hit=Math.floor((cycle%8)/1.05),hitPhase=(cycle%1.05)/1.05,ease=1-Math.pow(1-hitPhase,3);
-    const bite=eat?Math.min(15,Math.floor((cycle-10)/.7)):0;
-    const logoX=400,logoY=112,logoSize=190;
-    ctx.save();
-    const shake=(build&&hitPhase>.76)?Math.sin(hitPhase*80)*3:(eat?Math.sin(t*32)*2:0);
-    ctx.translate(shake,0);ctx.shadowColor='#36eaff';ctx.shadowBlur=20+8*Math.sin(t*4);
-    if(logo.complete){
-      ctx.save();ctx.beginPath();ctx.rect(logoX,logoY,logoSize,logoSize);
-      if(eat)for(let n=0;n<bite;n++){const a=-.8+n*.43;const bx=logoX+logoSize-(n%4)*17,by=logoY+28+n*9;ctx.arc(bx,by,14+(n%3)*3,a,a+Math.PI*2)}
-      ctx.clip('evenodd');
-      if(build){const pieces=[[[0,0],[.52,0],[.45,.48],[0,.62]],[[.52,0],[1,0],[1,.56],[.45,.48]],[[0,.62],[.45,.48],[.55,1],[0,1]],[[.45,.48],[1,.56],[1,1],[.55,1]]];pieces.forEach((p,i)=>{ctx.save();ctx.beginPath();p.forEach(([x,y],j)=>(j?ctx.lineTo:ctx.moveTo).call(ctx,logoX+x*logoSize,logoY+y*logoSize));ctx.closePath();ctx.clip();const settle=Math.max(0,1-Math.min(1,(cycle-i*1.5)/1.4));ctx.translate((i%2?1:-1)*settle*80,(i<2?-1:1)*settle*60);ctx.rotate((i-1.5)*settle*.22);ctx.drawImage(logo,logoX,logoY,logoSize,logoSize);ctx.restore()})}else ctx.drawImage(logo,logoX,logoY,logoSize,logoSize);
-      if(eat){ctx.save();ctx.globalCompositeOperation='destination-out';for(let n=0;n<bite;n++){ctx.beginPath();ctx.arc(logoX+logoSize-(n%4)*17,logoY+28+n*9,14+(n%3)*3,0,Math.PI*2);ctx.fill()}ctx.restore()}
-      ctx.restore();
-    }
-    ctx.restore();
-    ctx.fillStyle='#40126e';ctx.fillRect(350,310,280,14);ctx.fillStyle='#00eaff';ctx.fillRect(365,310,245,2);
-    if(sprite.complete&&z.frames.length){
-      const pace=hitPhase<.58?hitPhase/.58:1-(hitPhase-.58)/.42,frameIndex=Math.min(7,Math.floor(pace*8)),frame=z.frames[frameIndex];
-      const size=176,x=eat?280:155,ground=352,y=ground-size,angle=(ease-.5)*.025;
-      ctx.save();ctx.translate(x+size/2,ground);ctx.rotate(angle);ctx.imageSmoothingEnabled=false;ctx.drawImage(sprite,frame.sx,frame.sy,frame.sw,frame.sh,-size/2,-size,size,size);ctx.restore();
-    }
-    if(build&&hitPhase>.75&&z.lastHit!==hit){z.lastHit=hit;for(let i=0;i<18;i++)z.particles.push({x:logoX+20,y:logoY+115,vx:-80+Math.random()*160,vy:-140+Math.random()*100,life:1,color:['#1ff5ed','#ef24ff','#ffd42a'][i%3]})}
-    if(eat&&Math.floor(cycle/.7)!==z.lastHit){z.lastHit=Math.floor(cycle/.7);for(let i=0;i<9;i++)z.particles.push({x:logoX+165,y:logoY+60+bite*7,vx:-100+Math.random()*150,vy:-90+Math.random()*90,life:1,color:['#49dfff','#a83fff','#df2cff'][i%3]})}
-    const dt=.016;z.particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=240*dt;p.life-=dt*1.5;ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,5,5)});ctx.globalAlpha=1;z.particles=z.particles.filter(p=>p.life>0);
-  }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(zombieRAF);else if(S.view==='install')startZombieScene();if(S.view==='server')scheduleCarousel()});
-  function matrix(){
-    const c=$('#matrix'),x=c.getContext('2d');c.width=1100;c.height=700;const cols=70,drops=Array(cols).fill(0).map(()=>Math.random()*-30);
-    setInterval(()=>{if(document.hidden)return;x.fillStyle='rgba(4,2,16,.16)';x.fillRect(0,0,c.width,300);x.font='10px RedHatMono';drops.forEach((y,i)=>{x.fillStyle=i%4?'rgba(0,229,232,.18)':'rgba(62,255,147,.28)';x.fillText(Math.random()>.5?'1':'0',i*16,y*13);drops[i]=y>24&&Math.random()>.985?0:y+.35})},45);
-  }
-  async function init(){
-    S.data=await call('get_state');S.lang=S.data.lang||new URLSearchParams(location.search).get('lang')||'es';
-    const forced=new URLSearchParams(location.search).get('screen');if(forced&&['home','install','account','repair','support','server'].includes(forced))S.view=forced;
-    if(S.view==='install')S.progress=emptyProgress();
-    render();matrix();
-    $('#lang-toggle').addEventListener('click',async()=>{S.lang=S.lang==='es'?'en':'es';await call('set_language',S.lang);render()});
-    $('#minimize').addEventListener('click',()=>call('window_minimize'));$('#close').addEventListener('click',()=>call('window_close'));
-    $('.launcher-brand').addEventListener('click',()=>navigate('home'));
-  }
-  window.addEventListener('dragover',event=>event.preventDefault());
-  window.addEventListener('drop',event=>event.preventDefault());
-  window.addEventListener('pywebviewready',init,{once:true});if(window.launcherMock)init();
+'use strict';
+const $=s=>document.querySelector(s), el=(tag,cls,html='')=>{const n=document.createElement(tag);if(cls)n.className=cls;n.innerHTML=html;return n};
+const icons={home:'<path d="m4 11 8-7 8 7v9h-6v-6h-4v6H4Z"/>',install:'<path d="M12 3v12m0 0 5-5m-5 5-5-5M5 20h14"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.6-5 3-7 8-7s7.4 2 8 7"/>',repair:'<path d="M14 6a4 4 0 0 0-5-3l3 3-3 3-3-3a4 4 0 0 0 5 5l7 7a2 2 0 0 0 3-3Z"/>',support:'<path d="M4 12a8 8 0 0 1 16 0v6h-4v-6h4M4 12v6h4v-6H4Zm4 7c2 2 6 2 8 0"/>',cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/>',gpu:'<path d="M3 7h15v10H3zM18 10h3v4h-3M7 10h7v4H7z"/>',ram:'<path d="M3 7h18v10H3zM7 10v4m4-4v4m4-4v4"/>',os:'<path d="m3 5 8-1v8H3Zm10-1 8-1v9h-8ZM3 14h8v8l-8-1Zm10 0h8v9l-8-1Z"/>',eye:'<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',speaker:'<path d="M4 10v4h4l5 4V6L8 10Zm12-2c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/>',muted:'<path d="M4 10v4h4l5 4V6L8 10Zm12 0 5 5m0-5-5 5"/>',play:'<path d="m9 6 9 6-9 6Z"/>',folder:'<path d="M3 6h7l2 2h9v11H3Z"/>',external:'<path d="M14 4h6v6m0-6-9 9M19 13v7H4V5h7"/>'};
+icons.download='<path d="M12 3v12m0 0 5-5m-5 5-5-5M5 20h14"/>';
+const svg=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+const S={lang:'es',view:'home',data:null,progress:null,repair:null,support:null,poll:null,repairPoll:null,firstPaint:true};
+const LOADING_IMAGES=['carga_01.jpg','carga_02.jpg','carga_03.jpg','carga_04.jpg','carga_05.jpg','carga_06.jpg','carga_07.jpg','carga_08.jpg','carga_09.jpg','carga_10.jpg','carga_11.jpg','carga_12.jpg','carga_13.jpg','carga_14.jpg'];
+const CAROUSEL_INTERVAL=7000,CAROUSEL_FADE=1500;
+const loadingCarousel={index:0,timer:null,fadeTimer:null,preload:null,transitioning:false};
+window.catalogs.es.tools='Herramientas';window.catalogs.en.tools='Tools';
+window.catalogs.es.accountHelp='Si es tu primera vez, tu cuenta se crea al entrar.<br>Si ya tienes cuenta, usa la misma.';window.catalogs.en.accountHelp='If this is your first time, your account is created when you join.<br>If you already have an account, use the same one.';
+const tr=(key)=>key.split('.').reduce((o,k)=>o?.[k],window.catalogs[S.lang])??key;
+const api=()=>window.pywebview?.api||window.launcherMock;
+const call=async(name,...args)=>{try{return await api()[name](...args)}catch(e){toast(e?.message||tr('error'),'error');throw e}};
+function toast(message,type='info'){const n=el('div',`toast ${type}`,`<span></span><p>${escapeHtml(message)}</p>`);$('#toast-region').append(n);setTimeout(()=>n.remove(),4300)}
+const escapeHtml=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function button(label,cls='',icon=''){return `<button class="${cls}">${icon?svg(icon):''}<span>${label}</span></button>`}
+function panel(cls,body){return `<section class="hud-panel ${cls}">${body}</section>`}
+function renderChrome(){const items=['home','install','account','repair','support'];$('#nav').innerHTML=items.map(k=>`<button data-view="${k}" class="nav-item ${S.view===k?'active':''}">${svg(k)}<span>${tr('nav.'+k)}</span></button>`).join('');$('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>navigate(b.dataset.view));$('#audio-toggle').innerHTML=svg(audio.muted?'muted':'speaker');$('#lang-toggle').innerHTML=S.lang==='es'?'ES <span>/</span> EN':'EN <span>/</span> ES';renderSocials()}
+function renderSocials(){if(!S.data)return;$('#socials').innerHTML=Object.entries(S.data.links).map(([name,url])=>`<button data-url="${escapeHtml(url)}" class="social ${name==='discord'?'featured':''}" aria-label="${name}"><img class="bubble" src="assets/social/bubble_${name}.png"><img class="glow" src="assets/social/glow_${name}.png"></button>`).join('');$('#socials').querySelectorAll('button').forEach(b=>b.onclick=()=>call('open_url',b.dataset.url))}
+function navigate(view,message=''){clearTimeout(S.poll);if(view!=='install')pauseLoadingCarousel();S.view=view;$('#view').classList.add('leaving');setTimeout(()=>{render();$('#view').classList.remove('leaving');if(message)toast(message)},120)}
+function render(){renderChrome();const renders={home:renderHome,install:renderInstall,account:renderAccount,repair:renderRepair,support:renderSupport};$('#view').innerHTML=renders[S.view]();bindView();if(S.firstPaint){S.firstPaint=false;requestAnimationFrame(()=>$('#app').classList.remove('is-loading'))}}
+function renderHome(){const d=S.data,ready=d.ready_to_play,running=d.install_running;const verb=ready?tr('play'):running?tr('continue'):tr('install'),state=ready?tr('ready'):running?tr('installing'):tr('missing'),a=d.account,endpoint=`${escapeHtml(d.server.host)}:${escapeHtml(d.server.port)}`,secondary=ready?(S.lang==='es'?'REINSTALAR':'REINSTALL'):(S.lang==='es'?'REPARAR':'REPAIR'),readyLabel=S.lang==='es'?'Todo listo':'All ready';return `<div class="home-dashboard">
+<div class="home-row home-row-top">${panel('hardware',`<div class="panel-heading"><div><span>SYS // 01</span><h2>${tr('team')}</h2></div><b>✓ ${tr('recommended')}</b></div><div class="system-list">${spec('cpu','CPU',d.system.cpu)}${spec('gpu','GPU',`${d.system.gpu}<small>${d.system.vram_gb} GB VRAM</small>`,'',d.system.gpu)}${spec('ram','RAM',`${d.system.ram_gb} GB<small>${d.ram.recommended.xmx} GB ${tr('recommended')}</small>`,'accent',`${d.system.ram_gb} GB`)}${spec('os','Windows',d.system.os)}</div><div class="ready-seal"><i>✓</i><div><strong>LISTO</strong><span>Tu equipo cumple los requisitos para jugar ${escapeHtml(d.server.name)}</span></div></div>`)}
+${panel('home-account',`<div class="panel-heading"><div><span>IDENTITY // 02</span><h2>${tr('account')}</h2></div></div><form id="account-form"><div class="home-fields"><label><span>${tr('user')}</span><span class="input-icon">${svg('account')}<input name="username" autocomplete="username" value="${escapeHtml(a.username)}" placeholder="Survivor" required></span></label><label><span>${tr('password')}</span><span class="password-field input-icon">${svg('repair')}<input name="password" type="password" autocomplete="current-password" ${a.has_password?'placeholder="••••••••"':''}><button id="show-password" type="button">${svg('eye')}<span>${tr('show')}</span></button></span></label></div><div class="account-inline"><label class="remember"><input name="remember" type="checkbox" ${a.remember?'checked':''}><i></i><span>${tr('remember')}</span></label>${button(tr('save'),'primary-small')}</div></form>`)}</div>
+<div class="launch-strip"><button id="main-action" class="neon-cta"><span class="cta-scan"></span>${svg('play')}<b>${verb}</b></button><button id="secondary-action" class="launch-secondary">${svg(ready?'download':'repair')}<span>${secondary}</span></button><div class="launch-status"><i class="${ready?'ok':running?'busy':'warn'}"></i>${ready?`✓ ${readyLabel} · ${endpoint}`:`v${escapeHtml(d.version||'1.0.0')} · ${state} · ${endpoint}`}</div></div>
+<div class="home-row home-row-bottom">${advanced()}${panel('tools-panel',`<div class="panel-heading"><div><span>TOOLS // 04</span><h2>${tr('tools')||'Herramientas'}</h2></div></div><div class="tool-list"><button data-view="repair">${svg('repair')}<span><b>${tr('nav.repair')}</b><small>Verifica y corrige archivos del juego</small></span><i>›</i></button><button data-view="support">${svg('support')}<span><b>${tr('nav.support')}</b><small>Genera un paquete de diagnóstico</small></span><i>›</i></button></div>`)}</div></div>`}
+function spec(icon,label,value,cls='',plainValue=value){return `<div class="spec ${cls}">${svg(icon)}<div><span>${label}</span><strong class="spec-value" title="${escapeHtml(plainValue)}">${value}</strong></div></div>`}
+function advanced(){const d=S.data,rec=d.ram.recommended,cur=d.ram.current||rec,opts=d.ram.options.map(v=>`<option value="${v}" ${v===cur.xms?'data-xms="1"':''} ${v===cur.xmx?'data-xmx="1"':''}>${v} GB${v===rec.xmx?' · '+tr('recommended'):''}</option>`).join(''),ramNote=d.ram.low_ram?tr('lowRam'):tr('ramGuidance');return panel('advanced',`<details open><summary>${svg('repair')}<span>${tr('advanced')}</span><b>✓ ${tr('recommended')}</b><i></i></summary><div class="advanced-body"><div class="select-row"><label>${tr('minRam')}<select id="xms">${opts}</select></label><label>${tr('maxRam')}<select id="xmx">${opts}</select></label></div><div class="ram-guidance ${d.ram.low_ram?'inline-warning':''}">${d.ram.low_ram?'⚠':'ⓘ'} ${ramNote}</div><label class="path-label">${tr('gamePath')}<span>${svg('folder')}<input id="game-path" value="${escapeHtml(d.game.path||'')}" readonly><button id="change-path">${tr('change')}</button></span></label></div></details>`)}
+function zombieShow(size='large'){
+ const forced=new URLSearchParams(location.search).get('phase');
+ return `<div class="zombie-show ${size} ${forced?'phase-'+forced:''}" aria-label="Un zombi obrero repara el logo y después se lo come">
+  ${loadingCarouselMarkup()}
+  <div class="show-copy"><span>SW // WORKSHOP</span><b>REPARANDO LA SEÑAL</b></div>
+  <div class="logo-rig"><i class="logo-halo"></i><img class="repair-logo" src="assets/logo_512.png" alt="Spanish World"><span class="cracks"></span>${Array.from({length:7},(_,i)=>`<i class="crumb c${i}"></i>`).join('')}</div>
+  <div class="spark-field">${Array.from({length:9},(_,i)=>`<i style="--n:${i}"></i>`).join('')}</div>
+  <div class="worker-sprite"><i class="jaw"></i></div><div class="workbench"></div>
+  <div class="show-status"><i></i><span>CALIBRANDO NÚCLEO // NO CIERRES EL LAUNCHER</span></div>
+ </div>`
+}
+function loadingImage(index){return `assets/${LOADING_IMAGES[index]}`}
+function loadingCarouselMarkup(){return `<div class="loading-carousel" aria-hidden="true"><div class="loading-carousel-layer is-current" style="background-image:url('${loadingImage(loadingCarousel.index)}')"></div><div class="loading-carousel-layer is-next"></div><div class="loading-carousel-shade"></div></div><div class="loading-carousel-dots" role="group" aria-label="Imágenes de carga">${LOADING_IMAGES.map((_,i)=>`<button type="button" data-slide="${i}" class="${i===loadingCarousel.index?'active':''}" aria-label="Imagen ${i+1}" aria-current="${i===loadingCarousel.index?'true':'false'}"></button>`).join('')}</div>`}
+function preloadLoadingImage(index,ready){const image=new Image();loadingCarousel.preload=image;image.onload=()=>{if(loadingCarousel.preload===image)ready()};image.onerror=()=>{if(loadingCarousel.preload===image)scheduleLoadingCarousel()};image.src=loadingImage(index)}
+function scheduleLoadingCarousel(delay=CAROUSEL_INTERVAL){clearTimeout(loadingCarousel.timer);if(S.view!=='install'||document.hidden)return;loadingCarousel.timer=setTimeout(()=>{loadingCarousel.timer=null;showLoadingSlide((loadingCarousel.index+1)%LOADING_IMAGES.length)},delay)}
+function showLoadingSlide(index){if(index===loadingCarousel.index)return scheduleLoadingCarousel();clearTimeout(loadingCarousel.timer);clearTimeout(loadingCarousel.fadeTimer);loadingCarousel.timer=null;loadingCarousel.transitioning=true;preloadLoadingImage(index,()=>{const root=$('.loading-carousel'),next=root?.querySelector('.is-next');if(!root||!next){loadingCarousel.transitioning=false;return}next.style.backgroundImage=`url('${loadingImage(index)}')`;next.classList.remove('is-active');requestAnimationFrame(()=>next.classList.add('is-active'));root.parentElement.querySelectorAll('.loading-carousel-dots button').forEach((dot,i)=>{dot.classList.toggle('active',i===index);dot.setAttribute('aria-current',i===index?'true':'false')});loadingCarousel.fadeTimer=setTimeout(()=>{loadingCarousel.index=index;loadingCarousel.transitioning=false;const current=root.querySelector('.is-current');current.style.backgroundImage=next.style.backgroundImage;current.classList.toggle('no-motion',matchMedia('(prefers-reduced-motion: reduce)').matches);next.classList.remove('is-active');next.style.backgroundImage='';preloadLoadingImage((index+1)%LOADING_IMAGES.length,()=>{});if(S.view==='install')render();scheduleLoadingCarousel(CAROUSEL_INTERVAL-CAROUSEL_FADE)},CAROUSEL_FADE)})}
+function startLoadingCarousel(){const dots=$('.loading-carousel-dots');if(!dots)return;dots.querySelectorAll('button').forEach(dot=>dot.onclick=()=>showLoadingSlide(Number(dot.dataset.slide)));if(!loadingCarousel.timer&&!loadingCarousel.transitioning){preloadLoadingImage((loadingCarousel.index+1)%LOADING_IMAGES.length,()=>{});scheduleLoadingCarousel()}}
+function pauseLoadingCarousel(){clearTimeout(loadingCarousel.timer);clearTimeout(loadingCarousel.fadeTimer);loadingCarousel.timer=null;loadingCarousel.fadeTimer=null;loadingCarousel.preload=null;loadingCarousel.transitioning=false}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseLoadingCarousel();else if(S.view==='install')startLoadingCarousel()});
+function renderAccount(){const a=S.data.account;return `<div class="account-layout"><div class="identity-art"><img src="assets/logo_512.png" alt=""><span>IDENTITY<br>PROTOCOL</span></div><div><div class="page-intro"><div class="eyebrow"><i></i>IDENTITY // 03</div><h1>${tr('account')}</h1><p>${tr('accountHelp')}</p></div>${panel('account-panel',`<form id="account-form"><label>${tr('user')}<span class="input-icon">${svg('account')}<input name="username" autocomplete="username" value="${escapeHtml(a.username)}" placeholder="Survivor" required></span></label><label>${tr('password')}<span class="password-field input-icon">${svg('repair')}<input name="password" type="password" autocomplete="current-password" ${a.has_password?'placeholder="••••••••"':''}><button id="show-password" type="button">${svg('eye')}<span>${tr('show')}</span></button></span></label><label class="remember"><input name="remember" type="checkbox" ${a.remember?'checked':''}><i></i><span>${tr('remember')}<small>ⓘ ${tr('localOnly')}</small></span></label>${button(tr('save'),'form-submit')}</form>`)}</div></div>`}
+function renderInstall(){const p=S.progress||emptyProgress(),current=p.steps.find(s=>s.status==='running'||s.status==='error'),hero=p.waiting_subscription?collection():`<div class="install-visual">${zombieShow()}<div class="install-meter"><div class="install-number"><strong>${p.percent}</strong><span>%</span><p>${escapeHtml(current?tr('steps.'+current.key):tr('installTitle'))}</p></div><div class="meter-track"><i style="width:${p.percent}%"></i></div></div></div>`;return `<div class="install-grid"><div class="install-main"><div class="page-intro compact"><div class="eyebrow"><i></i>PROTOCOL // 02</div><h1>${tr('installTitle')}</h1><p>${tr('installCopy')}</p></div>${hero}${p.error?errorBox(p):''}</div>${panel('timeline',`<ol>${p.steps.map((s,i)=>`<li class="${s.status}"><i>${s.status==='done'?'✓':i+1}</i><div><strong>${tr('steps.'+s.key)}</strong><span>${tr('status.'+s.status)}</span>${s.detail?`<small>${escapeHtml(s.detail)}</small>`:''}</div></li>`).join('')}</ol><details class="log"><summary>${tr('log')}<span>⌄</span></summary><pre>${(p.log||[]).map(escapeHtml).join('\n')}</pre></details>`)} </div>`}
+function emptyProgress(){return {percent:0,steps:Object.keys(window.catalogs.es.steps).map(key=>({key,status:'pending',detail:''})),log:[]}}
+function workshopIllustration(){const thumbs=['#44546d','#79506d','#476f6a','#6d6046','#554b7a','#42627b'];return `<svg class="workshop-illustration" viewBox="0 0 300 135" role="img" aria-label="${escapeHtml(tr('workshopCollection'))}"><rect class="client-bg" x="2" y="2" width="296" height="131" rx="5"/><rect class="client-bar" x="2" y="2" width="296" height="18" rx="5"/><circle cx="13" cy="11" r="2"/><circle cx="21" cy="11" r="2"/><text x="13" y="34">${escapeHtml(tr('workshopCollection'))}</text><text class="collection-name" x="13" y="48">SpanishWorld</text><g class="thumb-grid">${thumbs.map((color,i)=>`<g class="mod-thumb" transform="translate(${13+(i%3)*55} ${56+Math.floor(i/3)*27})"><rect width="48" height="22" rx="2" fill="${color}"/><path d="M5 16 14 8l7 6 8-9 14 11"/><circle cx="38" cy="6" r="3"/></g>`).join('')}</g><rect class="subscribe-button" x="189" y="91" width="94" height="27" rx="3"/><rect class="neon-ring" x="184" y="86" width="104" height="37" rx="7"/><text class="button-label" x="236" y="108" text-anchor="middle">${escapeHtml(tr('subscribeEverything'))}</text><path class="guide-cursor" d="m267 112 2 15 4-5 5 7 4-3-5-7 6-1Z"/></svg>`}
+function modalIllustration(){return `<svg class="modal-illustration" viewBox="0 0 300 135" role="img" aria-label="${escapeHtml(tr('subscriptionQuestion'))}"><rect class="client-bg" x="2" y="2" width="296" height="131" rx="5"/><rect class="modal-shadow" x="30" y="15" width="240" height="108" rx="5"/><rect class="modal-head" x="30" y="15" width="240" height="24" rx="5"/><text class="modal-title" x="44" y="31">${escapeHtml(tr('subscriptionQuestion'))}</text><rect class="choice" x="47" y="52" width="206" height="24" rx="3"/><circle cx="61" cy="64" r="5"/><text x="74" y="68">${escapeHtml(tr('addSubscriptions'))}</text><rect class="choice overwrite-choice" x="47" y="85" width="206" height="25" rx="3"/><circle class="selected" cx="61" cy="97.5" r="5"/><circle class="selected-dot" cx="61" cy="97.5" r="2"/><text x="74" y="102">${escapeHtml(tr('overwriteSubscriptions'))}</text><rect class="neon-ring" x="42" y="80" width="216" height="35" rx="7"/><path class="guide-cursor" d="m232 103 2 15 4-5 5 7 4-3-5-7 6-1Z"/></svg>`}
+function collection(){const m=S.progress.mods;return `<div class="collection"><div class="collection-head"><div><span>WORKSHOP // 02</span><h2>${tr('collectionTitle')}</h2><p>${tr('collectionCopy')}</p></div><strong>${m.done}/${m.total}</strong></div><div class="guide"><div class="guide-card"><span>01</span>${workshopIllustration()}<b>${tr('subscribeAll')}</b></div><div class="guide-card"><span>02</span>${modalIllustration()}<b>${tr('overwrite')}</b></div></div><div class="mods-progress"><div><span>${tr('downloaded').replace('{done}',m.done).replace('{total}',m.total)}</span><b>${Math.round(m.done/m.total*100)}%</b></div><progress max="${m.total}" value="${m.done}"></progress>${m.missing.length?`<small>${tr('missingMods')}: ${m.missing.map(x=>escapeHtml(x.name)).join(' · ')}</small>`:''}</div><div class="collection-actions">${button(tr('openCollection'),'secondary-action','external')}${button(tr('subscribed'),'primary-small')}</div></div>`}
+function errorBox(p){return `<div class="error-box"><b>!</b><div><strong>${tr('error')}</strong><p>${escapeHtml(p.error)}</p></div>${button(tr('retry'),'primary-small')}${button(tr('supportFiles'),'secondary-action')}</div>`}
+function renderRepair(){const r=S.repair;if(!r)return `<div class="center-layout repair-start"><div class="radar-icon">${svg('repair')}<i></i></div><div class="page-intro"><div class="eyebrow"><i></i>DIAGNOSTICS // 04</div><h1>${tr('repairTitle')}</h1><p>${tr('repairCopy')}</p></div>${button(tr('scan'),'neon-cta compact-cta','repair')}</div>`;if(r.running)return `<div class="center-layout"><div class="scanner"><div class="scanner-ring"></div><div class="scanner-ring two"></div>${svg('cpu')}</div><h1>${tr('scanning')}</h1><p class="muted">${escapeHtml(r.summary)}</p></div>`;return `<div class="report-view"><div class="page-intro compact"><div class="eyebrow"><i></i>REPORT // 04</div><h1>${escapeHtml(r.summary)}</h1></div><div class="report-grid">${r.items.map(x=>panel(`report-card ${x.status}`,`<i>${x.status==='ok'?'✓':x.status==='fixed'?'↻':'!'}</i><div><strong>${escapeHtml(x.check)}</strong><span>${escapeHtml(x.detail)}</span></div>`)).join('')}</div><div class="repair-advice"><p>Si has verificado los archivos del juego en Steam, pulsa Analizar instalación</p>${button(tr('scan'),'neon-cta compact-cta','repair')}</div></div>`}
+function renderSupport(){const s=S.support;return `<div class="support-layout"><div class="support-copy"><div class="page-intro"><div class="eyebrow"><i></i>HELP LINK // 05</div><h1>${tr('supportTitle')}</h1><p>${tr('supportCopy')}</p></div>${!s?button(tr('prepare'),'neon-cta compact-cta','folder'):''}<img src="assets/zombi-obrero.png" alt="" class="support-worker"></div>${s?panel('support-results',`<div class="panel-heading"><div><span>PACKAGE READY</span><h2>${tr('filesReady')}</h2></div><b>✓</b></div><div class="file-list">${s.files.map(f=>`<div><i>✓</i><code>${escapeHtml(f)}</code></div>`).join('')}</div><small>${escapeHtml(s.folder)}</small><div class="support-actions">${button(tr('folder'),'secondary-action','folder')}${button(tr('discord'),'primary-small','external')}</div>`):panel('support-placeholder',`<div class="signal-lines"></div><p>console.txt<br>DebugLog.txt<br>launcher-state.json</p>`)} </div>`}
+function bindView(){const q=s=>$('#view').querySelector(s);q('#main-action')?.addEventListener('click',primaryAction);qAll('.quick-actions button').forEach((b,i)=>b.onclick=()=>navigate(i?'support':'repair'));const xms=q('#xms'),xmx=q('#xmx');if(xms){[...xms.options].find(o=>o.dataset.xms)?.setAttribute('selected','');[...xmx.options].find(o=>o.dataset.xmx)?.setAttribute('selected','')}q('#change-path')?.addEventListener('click',async()=>{const r=await call('choose_game_dir');if(r?.path)q('#game-path').value=r.path});q('#show-password')?.addEventListener('click',()=>{const f=q('[name=password]');f.type=f.type==='password'?'text':'password';q('#show-password span').textContent=tr(f.type==='password'?'show':'hide')});q('#account-form')?.addEventListener('submit',saveAccount);q('.collection-actions .secondary-action')?.addEventListener('click',()=>call('open_collection'));q('.collection-actions .primary-small')?.addEventListener('click',confirmSubscribed);const errBtns=qAll('.error-box button');if(errBtns[0])errBtns[0].onclick=retryInstall;if(errBtns[1])errBtns[1].onclick=()=>navigate('support');q('.repair-start .neon-cta')?.addEventListener('click',startRepair);q('.report-view .secondary-action')?.addEventListener('click',startRepair);q('.support-copy .neon-cta')?.addEventListener('click',collectSupport);const sb=qAll('.support-actions button');if(sb[0])sb[0].onclick=()=>call('open_folder',S.support.folder);if(sb[1])sb[1].onclick=()=>call('open_url',S.data.links.discord);if(S.view==='install'&&!S.progress?.waiting_subscription)startLoadingCarousel()}
+const qAll=s=>[...$('#view').querySelectorAll(s)];
+async function primaryAction(){if(S.data.install_running){navigate('install');startProgressPoll();return}if(!S.data.ready_to_play){await startInstall();return}if(!S.data.account.has_password){navigate('account',tr('accountNeeded'));return}const r=await call('play');if(r.ok)toast(tr('played'));else if(r.error){navigate('account',r.error)}}
+async function secondaryAction(){if(S.data.ready_to_play){await startInstall();return}navigate('repair');await startRepair()}
+async function startInstall(){const xms=Number($('#xms')?.value||S.data.ram.recommended.xms),xmx=Number($('#xmx')?.value||S.data.ram.recommended.xmx),game_dir=$('#game-path')?.value||null;const r=await call('start_install',{xms,xmx,game_dir});if(!r.ok)return toast(r.error,'error');S.data.install_running=true;S.progress=emptyProgress();navigate('install');startProgressPoll()}
+async function retryInstall(){window.launcherMock?.__demo?.clearError();await startInstall()}
+function updateInstallProgress(){const p=S.progress,current=p.steps.find(step=>step.status==='running'||step.status==='error'),number=$('.install-number strong'),label=$('.install-number p'),meter=$('.meter-track i');if(number)number.textContent=p.percent;if(label)label.textContent=current?tr('steps.'+current.key):tr('installTitle');if(meter)meter.style.width=p.percent+'%';qAll('.timeline li').forEach((item,i)=>{const step=p.steps[i];if(!step)return;item.className=step.status;item.querySelector(':scope>i').textContent=step.status==='done'?'✓':i+1;item.querySelector('span').textContent=tr('status.'+step.status);const detail=item.querySelector('small');if(detail)detail.textContent=step.detail||''});const log=$('.timeline pre');if(log)log.textContent=(p.log||[]).join('\n')}
+async function startProgressPoll(){clearTimeout(S.poll);const tick=async()=>{const previous=S.progress;S.progress=await call('get_progress');if(S.view==='install'){const changedMode=Boolean(previous?.waiting_subscription)!==Boolean(S.progress.waiting_subscription)||Boolean(previous?.error)!==Boolean(S.progress.error);if(changedMode||S.progress.waiting_subscription||!$('.install-visual'))render();else updateInstallProgress()}if(S.progress.finished){S.data=await call('get_state');renderChrome();if(S.progress.ok)toast(tr('ready'));return}if(S.progress.running||S.progress.waiting_subscription)S.poll=setTimeout(tick,700)};tick()}
+async function confirmSubscribed(){await call('confirm_subscribed');startProgressPoll()}
+async function saveAccount(e){e.preventDefault();const f=new FormData(e.currentTarget),r=await call('save_account',f.get('username'),f.get('password'),f.get('remember')==='on');if(!r.ok)return toast(r.error,'error');S.data=await call('get_state');toast(tr('saved'));navigate('home')}
+async function startRepair(){await call('start_repair');S.repair={running:true,items:[],summary:tr('scanning')};render();clearTimeout(S.repairPoll);const tick=async()=>{S.repair=await call('get_repair');if(S.view==='repair')render();if(S.repair.running)S.repairPoll=setTimeout(tick,700)};tick()}
+async function collectSupport(){S.support=await call('collect_support_files');render()}
+function showWelcome(){const w=$('#welcome');w.hidden=false;w.innerHTML=`<div class="welcome-card"><div class="welcome-logo"><img src="assets/logo.png"><i></i></div><div class="eyebrow"><i></i>NEON REQUIEM // 1.0</div><h1>${tr('firstTitle')}</h1><p>${tr('firstCopy')}</p><div class="language-pick"><button data-lang="es" class="${S.lang==='es'?'active':''}">ESPAÑOL <small>Superviviente</small></button><button data-lang="en" class="${S.lang==='en'?'active':''}">ENGLISH <small>Survivor</small></button></div><button id="enter-launcher" class="neon-cta compact-cta">${tr('enter')}</button></div>`;w.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{S.lang=b.dataset.lang;showWelcome()});$('#enter-launcher').onclick=async()=>{await call('set_language',S.lang);S.data.first_run=false;w.classList.add('closing');setTimeout(()=>{w.hidden=true;w.classList.remove('closing')},450);render()}}
+async function setLanguage(){S.lang=S.lang==='es'?'en':'es';await call('set_language',S.lang);render();if(!$('#welcome').hidden)showWelcome()}
+function applyCaptureRoute(){const screen=new URLSearchParams(location.search).get('screen');if(!screen)return false;S.data.first_run=false;S.view=screen==='collection'?'install':screen;if(S.view==='install')S.progress={running:true,finished:false,ok:null,error:null,failed_step:null,percent:screen==='collection'?37:54,waiting_subscription:screen==='collection',mods:{done:147,total:312,missing:[{id:'1',name:'Authentic Z'},{id:'2',name:'Vehicle Repair Overhaul'}]},log:['[SW] Comprobaciones completadas','[SW] Sincronizando contenido...'],steps:['checks','collection','zombiebuddy','ram','approvals','modorder','account','verify'].map((key,i)=>({key,status:i<2?'done':i===2?'running':'pending',detail:''}))};if(screen==='repair')S.repair={running:false,summary:'Instalación revisada · 2 ajustes aplicados',items:[{check:'Archivos principales',status:'ok',detail:'Todos los archivos están completos'},{check:'Orden de mods',status:'fixed',detail:'Se ha restaurado el orden recomendado'},{check:'Memoria de Java',status:'fixed',detail:'Configurada en 4 / 8 GB'}]};if(screen==='support')S.support={ok:true,folder:'Documentos\\SpanishWorld\\Soporte',files:['console.txt','DebugLog.txt','launcher-state.json']};return true}
+async function boot(){S.data=await call('get_state');S.lang=S.data.lang||localStorage.getItem('sw-lang')||'es';$('#version').textContent='v'+S.data.version;const capture=applyCaptureRoute();render();if(S.data.first_run&&!capture)showWelcome();if(S.data.install_running&&!capture){S.progress=await call('get_progress');startProgressPoll()}setupAmbient()}
+$('#lang-toggle').onclick=()=>{localStorage.setItem('sw-lang',S.lang==='es'?'en':'es');setLanguage()};$('#audio-toggle').onclick=()=>audio.toggle();$('#minimize').onclick=()=>call('window_minimize');$('#close').onclick=()=>call('window_close');
+const audio={ctx:null,muted:localStorage.getItem('sw-muted')==='1',timer:null,next:0,step:0,master:null,start(){if(this.ctx||this.muted)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;this.ctx=new AC;this.master=this.ctx.createGain();this.master.gain.value=.075;this.master.connect(this.ctx.destination);this.next=this.ctx.currentTime+.05;this.schedule()},tone(freq,time,dur,type='square',vol=.05){const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(0,time);g.gain.linearRampToValueAtTime(vol,time+.01);g.gain.exponentialRampToValueAtTime(.001,time+dur);o.connect(g).connect(this.master);o.start(time);o.stop(time+dur+.02)},schedule(){const bass=[55,55,65.41,49,55,73.42,65.41,49],arp=[220,261.63,329.63,440,246.94,293.66,369.99,493.88];while(this.next<this.ctx.currentTime+.25){const s=this.step%128,beat=s%16;if(s%4===0)this.tone(bass[Math.floor(s/16)%8],this.next,.28,'sawtooth',.05);this.tone(arp[(s*3+Math.floor(s/32))%8],this.next,.095,'square',.025);if(beat===4||beat===12){this.tone(150,this.next,.06,'triangle',.045);this.tone(80,this.next+.025,.08,'square',.025)}if(beat===0)this.tone(45,this.next,.18,'sine',.08);this.next+=.5;this.step=(this.step+1)%128}this.timer=setTimeout(()=>this.schedule(),100)},toggle(){this.muted=!this.muted;localStorage.setItem('sw-muted',this.muted?'1':'0');if(this.muted&&this.ctx){this.ctx.close();clearTimeout(this.timer);this.ctx=null}else this.start();renderChrome()}};
+document.addEventListener('pointerdown',()=>audio.start(),{once:true});
+document.addEventListener('click',e=>{if(e.target.closest('#secondary-action'))secondaryAction();if(e.target.closest('.repair-advice button'))startRepair();const target=e.target.closest('#view [data-view]');if(target)navigate(target.dataset.view)});
+function setupAmbient(){const reduced=matchMedia('(prefers-reduced-motion: reduce)');document.addEventListener('visibilitychange',()=>document.body.classList.toggle('paused',document.hidden));if(!reduced.matches){let tx=0,ty=0,raf=0;document.addEventListener('pointermove',e=>{tx=(e.clientX/innerWidth-.5)*-10;ty=(e.clientY/innerHeight-.5)*-6;if(!raf)raf=requestAnimationFrame(()=>{document.documentElement.style.setProperty('--px',tx+'px');document.documentElement.style.setProperty('--py',ty+'px');raf=0})});matrix.start()} }
+const matrix={canvas:$('#matrix'),ctx:null,drops:[],timer:null,start(){this.ctx=this.canvas.getContext('2d');this.resize();addEventListener('resize',()=>this.resize());document.addEventListener('visibilitychange',()=>document.hidden?clearInterval(this.timer):this.run());this.run()},resize(){this.canvas.width=1100;this.canvas.height=700;this.drops=Array(55).fill(0).map(()=>Math.random()*-50)},run(){clearInterval(this.timer);if(document.hidden)return;this.timer=setInterval(()=>this.draw(),115)},draw(){const c=this.ctx;c.fillStyle='rgba(7,4,15,.12)';c.fillRect(0,0,1100,700);c.font='11px RedHatMono';for(let i=0;i<this.drops.length;i++){c.fillStyle=`rgba(${95+i%3*20},${45+i%2*15},219,${.08+Math.random()*.11})`;c.fillText(String.fromCharCode(0x30A0+Math.random()*90),i*20,this.drops[i]*14);if(this.drops[i]*14>700&&Math.random()>.985)this.drops[i]=0;this.drops[i]++}}};
+let booted=false;const once=()=>{if(booted)return;booted=true;boot().catch(e=>toast(e.message,'error'))};if(window.pywebview)window.addEventListener('pywebviewready',once,{once:true});else once();setTimeout(()=>{if(!booted&&!window.pywebview)once()},500);
 })();
