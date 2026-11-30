@@ -512,7 +512,7 @@
       const lng = (code, label) => h('button', { type: 'button', class: 'welcome__lang' + (S.lang === code ? ' is-on' : ''),
         on: { click: async () => { S.lang = code; await call('set_language', code); renderChrome(); paint(); } } },
         h('b', { text: label }), h('small', { text: code === 'es' ? 'Español' : 'English' }));
-      box.replaceChildren(
+      box.replaceChildren(...[
         h('img', { class: 'welcome__coin', src: window.FX.reduced.matches ? 'assets/logo_moneda_estatica.png' : 'assets/logo_moneda.webp', alt: '' }),
         h('img', { class: 'welcome__marca', src: 'assets/marca.webp', alt: 'SpanishWorld PZ Launcher' }),
         h('h1', { text: t('welcome.title') }),
@@ -521,7 +521,7 @@
         hexButton(t('welcome.enter'), 'play', async () => {
           if (S.data && !S.data.lang) await call('set_language', S.lang);
           ov.hidden = true; ov.replaceChildren(); render();
-        }));
+        })].filter(Boolean));
       fitHex(box);
     };
     ov.append(box); paint();

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/logo.png" width="140" alt="Spanish World">
+  <img src="docs/img/logo.png" width="130" alt="Spanish World">
 </p>
 
 <h1 align="center">SpanishWorld PZ Launcher</h1>
@@ -14,13 +14,7 @@
   <a href="https://discord.gg/XVmdp2uetP"><img alt="Discord" src="https://img.shields.io/badge/Discord-Spanish%20World-02C2E4?style=for-the-badge&logo=discord&logoColor=white"></a>
 </p>
 
-<p align="center"><img src="docs/img/inicio_listo.png" width="820" alt="Pantalla de inicio"></p>
-
-<p align="center">
-  <img src="docs/img/instalacion.png" width="404" alt="Instalación">
-  <img src="docs/img/servidor.png" width="404" alt="Servidor">
-  <br><i>Mientras instala, nuestro zombi obrero trabaja… y en «Servidor» tienes la historia de Spanish World.</i>
-</p>
+<p align="center"><img src="docs/img/inicio_listo.png" width="860" alt="Pantalla de inicio"></p>
 
 ---
 
@@ -28,15 +22,15 @@
 
 | | |
 |---|---|
-| 🧟 **ZombieBuddy** | Lo instala igual que su instalador oficial, a partir de la copia del Workshop, que Steam mantiene siempre al día. |
-| 🧠 **Memoria RAM** | Mira tu equipo (procesador, gráfica, RAM) y le da al juego la memoria justa. |
-| 📦 **Mods del servidor** | Abre la colección de Steam, espera a que se descargue todo y deja los mods en el orden del servidor. |
-| ✅ **Mods Java** | Aprueba en ZombieBuddy los mods Java de la colección, para que no te pregunte nada al entrar. |
-| 🎵 **Música** | Banda sonora synthwave pixel original, con botón para silenciarla. |
-| 🌍 **Servidor** | Estado en directo (en línea y jugadores) y la historia de Spanish World con sus imágenes. |
 | ▶️ **JUGAR** | Abre el juego y **entra directamente** al servidor con tu cuenta, sin escribir nada. |
+| 🧟 **ZombieBuddy** | Lo instala igual que su instalador oficial, a partir de la copia del Workshop, que Steam mantiene siempre al día. |
+| 🧠 **Memoria RAM** | Mira tu equipo (procesador, gráfica y RAM) y le da al juego la memoria justa. |
+| 📦 **Mods del servidor** | Abre la colección de Steam, espera a que se descargue todo y deja los mods en el orden del servidor, sin borrar los tuyos. |
+| ✅ **Mods Java** | Aprueba en ZombieBuddy los mods Java verificados de la colección, para que no te pregunte nada. |
 | 🛠️ **Reparar** | Revisa tu instalación, arregla lo que falle y te dice qué pasaba. |
-| 📨 **Soporte** | Con un clic prepara los archivos que nos tienes que pasar por Discord si algo falla. |
+| 📨 **Soporte** | Prepara con un clic los archivos que nos tienes que pasar por Discord si algo falla. |
+| 🌍 **Servidor** | Estado en directo (en línea y jugadores) y la historia de Spanish World con sus imágenes. |
+| 🎵 **Música** | Banda sonora synthwave pixel original, con botón para silenciarla. |
 
 Antes de cambiar cualquier fichero, el launcher guarda una copia de seguridad en `%LOCALAPPDATA%\SpanishWorldLauncher\backups\`. **Nunca te pide tu cuenta de Steam.**
 
@@ -44,110 +38,134 @@ Antes de cambiar cualquier fichero, el launcher guarda una copia de seguridad en
 
 - Windows 10 u 11 (64 bits).
 - Steam con **Project Zomboid** instalado (Build 42).
-- **16 GB de RAM o más** recomendados. Con menos puede funcionar, pero irá justo.
+- **16 GB de RAM o más**. Con menos puede funcionar, pero irá justo.
+- Archivo de paginación de Windows generoso. Ver [Si el juego se cierra solo](#si-el-juego-se-cierra-solo-falta-de-memoria).
 - Conexión a internet.
 
-## Cómo se usa (primera vez)
+---
 
-### 1. Descarga y abre el launcher
+## Guía paso a paso
+
+### 1. Descárgalo y ábrelo
 Descarga `SpanishWorldLauncher.exe` desde **[Releases](../../releases/latest)** y ábrelo con doble clic.
 
-> 🔒 **Descárgalo solo de aquí.** Para comprobar que es el auténtico (huella SHA-256 y certificado de compilación en GitHub), mira **[SECURITY.md](SECURITY.md)**.
+> **¿Windows dice «Windows protegió tu PC»?** Sale porque el programa no está firmado (la firma cuesta dinero). Pulsa **Más información → Ejecutar de todas formas**. Para comprobar que es el auténtico, mira [SECURITY.md](SECURITY.md).
 
-> **¿Windows te muestra «Windows protegió tu PC»?** Sale porque el programa no está firmado (la firma cuesta dinero). Pulsa **Más información → Ejecutar de todas formas**. El código completo está en este repositorio, para que cualquiera pueda revisarlo.
-### 2. Elige tu idioma
-Español o English. Puedes cambiarlo cuando quieras desde la barra de arriba.
+### 2. Bienvenida
+La primera vez eliges el idioma (español o English). Después, cada vez que abras el launcher verás la portada: pulsa **ENTRAR**. El idioma se puede cambiar cuando quieras desde **ES / EN**, arriba.
 
-<p align="center"><img src="docs/img/bienvenida.png" width="620" alt="Bienvenida"></p>
+<p align="center">
+  <img src="docs/img/bienvenida.png" width="420" alt="Primera vez: elegir idioma">
+  <img src="docs/img/portada.png" width="420" alt="Portada de cada arranque">
+</p>
 
 ### 3. Pon tu cuenta del servidor
-En la pestaña **Cuenta**, escribe el **usuario** y la **contraseña** con los que quieres jugar en Spanish World.
-- **Si es tu primera vez**, la cuenta se crea sola al entrar.
-- **Si ya tenías cuenta**, entras con ella.
+En **Cuenta**, escribe el **usuario** y la **contraseña** con los que quieres jugar en Spanish World.
+- **Si es tu primera vez**, la cuenta se crea sola al entrar al servidor. Repite la contraseña para no equivocarte.
+- **Si ya tienes cuenta**, usa la misma.
 
 La contraseña se guarda **solo en tu PC** y cifrada, igual que la guarda el propio juego.
 
-<p align="center"><img src="docs/img/cuenta.png" width="720" alt="Pestaña Cuenta"></p>
+<p align="center"><img src="docs/img/cuenta.png" width="760" alt="Cuenta"></p>
 
 ### 4. Pulsa INSTALAR
-El launcher va paso a paso y te enseña en qué está:
+En **Inicio** verás tu equipo con el sello **LISTO** y el botón **INSTALAR**. Al pulsarlo, el launcher va paso a paso.
 
-1. Comprobaciones: que el juego esté y esté cerrado, y que Steam esté abierto.
-2. **Mods de la colección.** Se abre la colección en Steam:
-   - pulsa **Suscribirse a todo**;
-   - en la ventana que sale, elige **sobrescribir** tus suscripciones actuales;
-   - espera a que Steam lo descargue todo (el launcher cuenta «X de Y»).
-3. ZombieBuddy.
-4. Memoria RAM.
-5. Aprobaciones de ZombieBuddy.
-6. Orden de mods.
-7. Cuenta del servidor.
-8. Verificación final.
+<p align="center"><img src="docs/img/inicio_instalar.png" width="760" alt="Inicio antes de instalar"></p>
 
-<p align="center"><img src="docs/img/instalacion.png" width="720" alt="Instalación"></p>
-<p align="center"><img src="docs/img/coleccion.png" width="720" alt="Suscribirse a la colección"></p>
+Cuando llega a **Mods de la colección**, se abre la colección en Steam:
+1. Pulsa **Suscribirse a todo**.
+2. En la ventana que sale, elige **Sobrescribir**.
+3. Espera: el launcher cuenta los mods descargados («X de Y») y sigue solo.
+
+<p align="center"><img src="docs/img/instalacion.png" width="760" alt="Suscribirse a la colección"></p>
+
+El resto (ZombieBuddy, RAM, aprobaciones, orden de mods, cuenta y verificación) lo hace solo, mientras el zombi obrero trabaja.
+
+<p align="center"><img src="docs/img/instalacion_completa.png" width="760" alt="Instalación completada"></p>
 
 ### 5. Pulsa JUGAR
-Se abre Project Zomboid y **entra solo** en **spanishworld.ddns.net** con tu cuenta (lo hace el mod `SW_AutologinLauncher` del pack Núcleo, solo cuando lo pide el launcher).
+Se abre Project Zomboid. Cuando termina de cargar los mods, **entra solo** en **spanishworld.ddns.net** con tu cuenta, sin ventanas de usuario y contraseña. Lo hace el mod `SW_AutologinLauncher` del pack Núcleo, solo cuando lo pide el launcher.
 
 > ¿Te equivocaste de contraseña y ya entraste al servidor? Pide en Discord que te la cambien.
 
+---
+
 ## Si algo no funciona
 
-- **Reparar instalación:** analiza todo (juego, ZombieBuddy, RAM, mods, aprobaciones, cuenta y disco), arregla lo que pueda y te enseña un informe.
-- **Archivos para soporte:** crea una carpeta (y un `.zip`) en `Documentos\SpanishWorld Launcher\Soporte\` con:
-  - `console.txt`, el DebugLog y el `hs_err_pid` del último cierre;
-  - tu `ProjectZomboid64.json` y tu `default.txt`;
-  - un informe del launcher.
+### Reparar instalación
+Analiza todo (juego, mods, ZombieBuddy, RAM, opciones de Steam, mods Java, orden de mods, cuenta y disco), arregla lo que puede y te enseña un informe. Arriba aparecen los contadores: bien, arreglado y por revisar.
 
-  Pásanos ese `.zip` por **[Discord](https://discord.gg/XVmdp2uetP)**.
-
-<p align="center"><img src="docs/img/reparar.png" width="720" alt="Reparar instalación"></p>
-<p align="center"><img src="docs/img/soporte.png" width="720" alt="Archivos para soporte"></p>
+<p align="center"><img src="docs/img/reparar.png" width="760" alt="Reparar instalación"></p>
 
 > **¿Has verificado los archivos del juego en Steam?** Steam deja el juego como de fábrica y quita ZombieBuddy y la RAM. Abre el launcher y pulsa **Reparar**.
 
+### Archivos para soporte
+Un clic crea en `Documentos\SpanishWorld Launcher\Soporte\` una carpeta y un `.zip` con:
+- `console.txt`, el DebugLog y el `hs_err_pid` del último cierre;
+- tu configuración del juego;
+- un informe del launcher.
+
+Pásanos el `.zip` por **[Discord](https://discord.gg/XVmdp2uetP)**. **No incluye contraseñas ni datos de tu cuenta.**
+
+<p align="center"><img src="docs/img/soporte.png" width="760" alt="Archivos para soporte"></p>
+
+### Si el juego se cierra solo (falta de memoria)
+Con toda la colección, el juego puede ocupar **unos 20 GB** de memoria comprometida (RAM más archivo de paginación). Si además tienes el navegador y otros programas abiertos, Windows se queda sin memoria y el juego se cierra. El `hs_err_pid` dice «There is insufficient memory».
+- **Cierra el navegador** y los programas pesados antes de jugar.
+- **Agranda el archivo de paginación:** Windows+R → `sysdm.cpl` → Opciones avanzadas → Rendimiento → Configuración → Opciones avanzadas → Memoria virtual → Cambiar. Quita «Administrar automáticamente», elige el disco SSD, pon un tamaño personalizado de 16384 a 49152 MB y reinicia.
+
+### Avisos de seguridad
+Si el servidor que responde no fuera Spanish World, o tu PC tiene poca RAM, el launcher te avisa bien claro.
+
+<p align="center"><img src="docs/img/aviso_seguridad.png" width="760" alt="Avisos"></p>
+
+---
+
+## Servidor
+La historia de Spanish World con las imágenes del servidor. **Arrastra la imagen** para recorrerla y **haz clic** para verla entera.
+
+<p align="center">
+  <img src="docs/img/servidor.png" width="420" alt="Servidor">
+  <img src="docs/img/servidor_imagen.png" width="420" alt="Imagen a pantalla completa">
+</p>
+
 ## Preguntas frecuentes
 
-**¿Toca mis partidas guardadas?** No. Solo toca `ProjectZomboid64.json`, `ProjectZomboid64.bat`, los ficheros de ZombieBuddy, tu `default.txt`, las aprobaciones de ZombieBuddy y la entrada del servidor en tu lista de favoritos. De todo hace copia antes.
+**¿Toca mis partidas guardadas?** No. Solo toca `ProjectZomboid64.json`, `ProjectZomboid64.bat`, los ficheros de ZombieBuddy, tu `default.txt` (añade los del servidor y conserva los tuyos), las aprobaciones de ZombieBuddy y la entrada del servidor en tus favoritos. De todo hace copia antes.
 
-**¿Puedo cambiar la RAM?** Sí, en **Opciones avanzadas**. Viene marcada la recomendada para tu equipo.
+**¿Puedo cambiar la RAM?** Sí, en **Opciones avanzadas**. Viene marcada (★) la recomendada para tu equipo.
 
-**¿Por qué me vuelve a preguntar ZombieBuddy por un mod?** Porque ese mod se ha actualizado (ZombieBuddy pregunta otra vez cuando cambia el fichero). Pulsa **Reparar** en el launcher y se aprueba solo.
+**¿Por qué me vuelve a preguntar ZombieBuddy por un mod?** Porque ese mod se ha actualizado y el equipo aún no ha validado la versión nueva. «Reparar» te dice cuál es. Si dudas, pregunta en Discord antes de aceptar.
 
-**¿Mi juego está en otro disco?** El launcher lo encuentra en cualquier biblioteca de Steam. Si no lo encuentra, puedes elegir la carpeta a mano en Opciones avanzadas.
+**¿Mi juego está en otro disco?** El launcher lo encuentra solo en cualquier biblioteca de Steam. Si no, lo eliges a mano en Opciones avanzadas.
 
 ## Redes
 
 [Discord](https://discord.gg/XVmdp2uetP) · [YouTube](https://www.youtube.com/@SpanishWorld2026) · [Instagram](https://www.instagram.com/spanishworldw/) · [TikTok](https://www.tiktok.com/@spanishworldserver)
 
----
-
 ## Seguridad
 
-Configuración firmada (Ed25519) con anti-rollback, lista blanca firmada de mods Java, credenciales cifradas con DPAPI, verificación de la identidad del servidor, interfaz con CSP estricta y compilación certificada en GitHub Actions. Todos los detalles y qué NO puede proteger: **[SECURITY.md](SECURITY.md)**.
+Configuración firmada (Ed25519) con anti-rollback, lista blanca firmada de mods Java, credenciales cifradas con DPAPI, interfaz con CSP estricta y compilación certificada en GitHub Actions. Todos los detalles, y lo que NO puede proteger: **[SECURITY.md](SECURITY.md)**.
+
+---
 
 ## Para desarrolladores
 
 ```
-python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
+python -m venv .venv && .venv\Scripts\pip install --require-hashes --no-deps -r requirements.txt
 .venv\Scripts\python app.py               # abre el launcher
 .venv\Scripts\python -m swl status        # diagnóstico de solo lectura
 .venv\Scripts\python -m unittest discover -s tests
+node ui\tests\contract.test.js            # contrato y seguridad de la interfaz
 build.bat                                 # genera dist\SpanishWorldLauncher.exe
-python toolsirma.py jars|firmar|comprobar  # configuración firmada (solo el mantenedor)
+python tools\firma.py jars|firmar|comprobar   # configuración firmada (solo el mantenedor)
 ```
 
 - `app.py`: ventana pywebview y puente con la interfaz.
-- `ui/`: interfaz en HTML, CSS y JS. Se abre también en el navegador, con `mock_api.js`.
-- `swl/`: el motor.
-  - `steam.py`, `zombiebuddy.py`, `ram.py`, `approvals.py`, `modorder.py`, `collection.py`;
-  - `account.py`, `launch.py`, `repair.py`, `support.py`, `flow.py`.
-- `launcher_config.json`: **lo único que se toca al cambiar de temporada**:
-  - colección, servidor, mods del servidor en orden;
-  - tramos de RAM, ids de ZombieBuddy y enlaces.
-
-  El launcher también lee la versión publicada de este fichero en el repositorio. Así, los cambios llegan a los jugadores sin tener que generar otro `.exe`.
+- `ui/`: interfaz en HTML, CSS y JS sin dependencias. Se abre también en el navegador, con un simulador (`?screen=home|install|account|repair|support|server|collection`, `?ready=1`, `?first=1`).
+- `swl/`: el motor (Steam, ZombieBuddy, RAM, aprobaciones, orden de mods, colección, cuenta, lanzamiento, reparación, soporte y configuración firmada).
+- `launcher_config.json` y su `.sig`: **lo único que se toca al cambiar de temporada**. Se firma con `tools/firma.py`.
 
 ## Créditos
 
@@ -164,11 +182,11 @@ python toolsirma.py jars|firmar|comprobar  # configuración firmada (solo el ma
 - installs ZombieBuddy from its Workshop copy;
 - tunes the game's RAM to your PC;
 - opens the server collection and waits for Steam to download it;
-- sets the mod order and pre-approves the collection's Java mods in ZombieBuddy;
-- saves your server account and joins the server with one click.
+- sets the server mod order (keeping your own mods) and pre-approves the verified Java mods in ZombieBuddy;
+- **joins the server directly** with your account when you press PLAY.
 
-It also offers **Repair** and **Support files** (logs ready to send us on Discord). It never asks for your Steam account and backs up every file before changing it.
+It also includes Repair, Support files and a Server tab with live status and the server's lore. It never asks for your Steam account and backs up every file before changing it.
 
-Download `SpanishWorldLauncher.exe` from [Releases](../../releases/latest). If Windows SmartScreen warns you, click **More info → Run anyway** (the app is unsigned; the full source is here).
+Download `SpanishWorldLauncher.exe` from [Releases](../../releases/latest). If Windows SmartScreen warns you, click **More info → Run anyway** (the app is unsigned). Verify it with `gh attestation verify SpanishWorldLauncher.exe --repo aMotaure/SpanishWorld-PZ-Launcher`.
 
 </details>
