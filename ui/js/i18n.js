@@ -55,7 +55,7 @@ window.I18N = {
     'sup.f.console': 'Registro del juego', 'sup.f.debug': 'Registro de depuración', 'sup.f.hs': 'Solo si el juego se cerró de golpe',
     'sup.f.cfg': 'Tu configuración del juego', 'sup.f.report': 'Informe del launcher', 'sup.done': 'Archivos preparados',
     'sup.missingFile': 'No encontrado',
-    'srvp.title': 'Spanish World', 'srvp.sub': 'El servidor, su historia y su gente',
+    'srvp.title': 'Spanish World', 'srvp.sub': 'El servidor, su historia y su gente', 'srvp.hint': 'Arrastra para mover · clic para verla entera', 'srvp.close': 'Clic o Esc para cerrar',
     'lore.title': 'Sobrevivir fue solo el principio',
     'welcome.title': 'Bienvenido, superviviente', 'welcome.sub': 'Elige tu idioma. Después solo tendrás que pulsar un botón.',
     'err.generic': 'Algo ha fallado. Prueba otra vez o usa Archivos para soporte.'
@@ -114,7 +114,7 @@ window.I18N = {
     'sup.f.console': 'Game log', 'sup.f.debug': 'Debug log', 'sup.f.hs': 'Only if the game crashed',
     'sup.f.cfg': 'Your game settings', 'sup.f.report': 'Launcher report', 'sup.done': 'Files ready',
     'sup.missingFile': 'Not found',
-    'srvp.title': 'Spanish World', 'srvp.sub': 'The server, its story and its people',
+    'srvp.title': 'Spanish World', 'srvp.sub': 'The server, its story and its people', 'srvp.hint': 'Drag to move · click to see it whole', 'srvp.close': 'Click or Esc to close',
     'lore.title': 'Surviving was only the beginning',
     'welcome.title': 'Welcome, survivor', 'welcome.sub': 'Choose your language. Then you only need to press one button.',
     'err.generic': 'Something went wrong. Try again or use Support files.'

@@ -442,26 +442,65 @@
 
   /* ---------- SERVIDOR ---------- */
   function viewServer(d) {
-    let idx = 0;
+    let idx = 0; let paused = 0;
+    const pos = Array.from({ length: 14 }, () => ({ x: 50, y: 40 }));
     const imgs = Array.from({ length: 14 }, (_, i) => h('img', { class: 'gallery__img' + (i === 0 ? ' is-on' : ''), alt: '',
-      src: 'assets/carga_' + String(i + 1).padStart(2, '0') + '.jpg', loading: i < 2 ? 'eager' : 'lazy' }));
+      draggable: 'false', src: 'assets/carga_' + String(i + 1).padStart(2, '0') + '.jpg', loading: i < 2 ? 'eager' : 'lazy' }));
     const dots = h('div', { class: 'gallery__dots' }, imgs.map((_, i) => h('button', { type: 'button', class: 'dot' + (i === 0 ? ' is-on' : ''),
-      'aria-label': String(i + 1), on: { click: () => show(i) } })));
+      'aria-label': String(i + 1), on: { click: (e) => { e.stopPropagation(); paused = Date.now(); show(i); } } })));
     function show(i) {
       idx = i;
       imgs.forEach((im, k) => im.classList.toggle('is-on', k === i));
       [...dots.children].forEach((b, k) => b.classList.toggle('is-on', k === i));
     }
+    const hint = h('span', { class: 'gallery__hint', text: t('srvp.hint') });
+    const gallery = h('div', { class: 'gallery' }, imgs, h('div', { class: 'gallery__shade' }),
+      h('div', { class: 'gallery__info' }, h('h2', { text: t('srvp.title') }),
+        h('span', { class: 'gallery__host', text: d.server.host + ':' + d.server.port }), serverChip(d)),
+      h('img', { class: 'gallery__marca', src: 'assets/marca.webp', alt: '' }), hint, dots);
+    // arrastrar para recorrer la imagen; clic sin arrastrar = verla entera
+    let drag = null;
+    gallery.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('.dot')) return;
+      drag = { x: e.clientX, y: e.clientY, px: pos[idx].x, py: pos[idx].y, moved: false };
+      gallery.setPointerCapture(e.pointerId); gallery.classList.add('is-dragging'); paused = Date.now();
+    });
+    gallery.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x; const dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      const p = pos[idx];
+      p.x = Math.max(0, Math.min(100, drag.px - dx * 0.12));
+      p.y = Math.max(0, Math.min(100, drag.py - dy * 0.35));
+      imgs[idx].style.setProperty('object-position', p.x + '% ' + p.y + '%');
+    });
+    const end = () => {
+      if (!drag) return;
+      const click = !drag.moved; drag = null; gallery.classList.remove('is-dragging'); paused = Date.now();
+      if (click) lightbox(imgs[idx].src);
+    };
+    gallery.addEventListener('pointerup', end);
+    gallery.addEventListener('pointercancel', end);
     clearInterval(S.galleryTimer);
-    if (!window.FX.reduced.matches) S.galleryTimer = setInterval(() => { if (!document.hidden) show((idx + 1) % imgs.length); }, 7000);
+    if (!window.FX.reduced.matches) {
+      S.galleryTimer = setInterval(() => {
+        if (!document.hidden && !drag && Date.now() - paused > 12000 && $('overlay').hidden) show((idx + 1) % imgs.length);
+      }, 7000);
+    }
     const lore = (window.LORE[S.lang] || window.LORE.es);
     return h('div', { class: 'server' },
-      h('section', { class: 'panel p-gallery' }, h('div', { class: 'gallery' }, imgs, h('div', { class: 'gallery__shade' }),
-        h('div', { class: 'gallery__info' }, h('h2', { text: t('srvp.title') }),
-          h('span', { class: 'gallery__host', text: d.server.host + ':' + d.server.port }), serverChip(d)),
-        h('img', { class: 'gallery__marca', src: 'assets/marca.webp', alt: '' }), dots)),
+      h('section', { class: 'panel p-gallery' }, gallery),
       panel('p-lore', 'globe', t('lore.title'), t('srvp.sub'),
-        h('div', { class: 'lore' }, lore.map((pp) => h('p', { text: pp })))));
+        h('div', { class: 'lore' }, h('div', { class: 'lore__cols' }, lore.map((pp) => h('p', { text: pp }))))));
+  }
+  function lightbox(src) {
+    const ov = $('overlay'); ov.replaceChildren(); ov.hidden = false;
+    const close = () => { ov.hidden = true; ov.replaceChildren(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    ov.append(h('div', { class: 'lightbox', on: { click: close } },
+      h('img', { class: 'lightbox__img', src: src, alt: '' }),
+      h('span', { class: 'lightbox__close', text: t('srvp.close') })));
   }
 
   /* ---------- bienvenida ---------- */

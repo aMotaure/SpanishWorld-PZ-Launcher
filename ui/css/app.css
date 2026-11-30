@@ -373,7 +373,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .35); }
 .dot.is-on { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 .p-lore .panel__body { overflow: hidden; }
-.lore { overflow: auto; padding-right: 10px; min-height: 0; flex: 1; columns: 2; column-gap: 26px; }
+.lore { overflow-y: auto; overflow-x: hidden; padding-right: 10px; min-height: 0; flex: 1; }
+.lore__cols { columns: 2; column-gap: 26px; }
 .lore p { font-size: 13px; color: #ddd7f6; margin-bottom: 9px; user-select: text; break-inside: avoid; }
 .lore p:first-of-type::first-letter { float: left; font: 700 38px/0.9 "Tektur"; color: var(--cyan); margin: 3px 7px 0 0; text-shadow: 0 0 12px var(--cyan); }
 
@@ -397,3 +398,14 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .acc__hint { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--txt2); }
 .acc__hint .ghostbtn { height: 30px; padding: 0 12px; font-size: 12px; flex: 0 0 auto; }
 .field--bad .field__box { border-color: var(--red); box-shadow: 0 0 8px rgba(255, 77, 109, .5); }
+
+.gallery { cursor: grab; touch-action: none; }
+.gallery.is-dragging { cursor: grabbing; }
+.gallery.is-dragging .gallery__img { animation: none; transition: none; }
+.gallery__img { pointer-events: none; }
+.gallery__hint { position: absolute; right: 16px; top: 14px; font-size: 11.5px; color: #e9e4ff; background: rgba(5, 5, 14, .65);
+  border: 1px solid rgba(43, 241, 254, .4); border-radius: 999px; padding: 3px 10px; opacity: .85; pointer-events: none; }
+.lightbox { position: absolute; inset: 0; display: grid; place-items: center; cursor: zoom-out; background: rgba(5, 5, 14, .94); }
+.lightbox__img { max-width: 1060px; max-height: 640px; object-fit: contain; border: 1.5px solid var(--cyan); border-radius: 8px;
+  box-shadow: 0 0 24px rgba(43, 241, 254, .45); animation: rise .25s ease-out; }
+.lightbox__close { position: absolute; right: 18px; top: 14px; font: 700 12px "Outfit"; color: var(--txt2); }
