@@ -12,8 +12,8 @@ import webbrowser
 
 import webview
 
-from swl import (__version__, account, collection, config, flow, launch, modorder, ram, repair, serverquery,
-                 steam, support, system_info, zombiebuddy)
+from swl import (__version__, account, collection, config, flow, i18n_out, launch, modorder, ram, repair,
+                 serverquery, steam, support, system_info, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
 USERNAME_RE = re.compile(r"[A-Za-z0-9_.\- ]{1,32}")
@@ -402,6 +402,37 @@ class Api:
         if self._window:
             self._window.destroy()
         return {"ok": True}
+
+
+_TEXT_KEYS = {"error", "warning", "detail", "summary", "check"}
+
+
+def _localize(obj: object) -> object:
+    """Si el jugador eligio ingles, traduce los textos del motor que van a la interfaz."""
+    if isinstance(obj, dict):
+        return {k: (i18n_out.to_en(v) if k in _TEXT_KEYS and isinstance(v, str) else
+                    [i18n_out.to_en(x) if isinstance(x, str) else x for x in v] if k == "log" and isinstance(v, list)
+                    else _localize(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_localize(x) for x in obj]
+    return obj
+
+
+def _english_wrapper(fn):  # type: ignore[no-untyped-def]
+    import functools
+
+    @functools.wraps(fn)
+    def inner(*a, **kw):  # type: ignore[no-untyped-def]
+        res = fn(*a, **kw)
+        if account.load_settings().get("lang") == "en":
+            return _localize(res)
+        return res
+    return inner
+
+
+for _name in ("start_install", "get_progress", "save_account", "play", "get_repair", "collect_support_files",
+              "choose_game_dir"):
+    setattr(Api, _name, _english_wrapper(getattr(Api, _name)))
 
 
 def main() -> None:

@@ -1,0 +1,106 @@
+"""Traduccion al ingles de los mensajes del motor, en la frontera con la interfaz.
+
+El motor escribe en espanol. Si el jugador eligio ingles, app.py pasa cada texto por
+to_en(). Los patrones con grupos conservan numeros, nombres y rutas.
+"""
+
+from __future__ import annotations
+
+import re
+
+_EXACT: dict[str, str] = {
+    "Juego": "Game", "Juego cerrado": "Game closed", "Mods de la colección": "Collection mods",
+    "ZombieBuddy": "ZombieBuddy", "Memoria RAM": "RAM", "Opciones de lanzamiento de Steam": "Steam launch options",
+    "Aprobaciones de ZombieBuddy": "ZombieBuddy approvals", "Mods Java sin verificar": "Unverified Java mods",
+    "Orden de mods": "Mod order", "Cuenta": "Account", "Espacio en disco": "Disk space",
+    "Última partida": "Last session",
+    "Cierra Project Zomboid y vuelve a pulsar Reparar.": "Close Project Zomboid and press Repair again.",
+    "Sin conflictos.": "No conflicts.",
+    "Igual que el servidor.": "Same as the server.",
+    "Mods del servidor puestos en su orden (tus mods extra se conservan).":
+        "Server mods set in their order (your extra mods are kept).",
+    "Aún no has puesto tu usuario y contraseña en la pestaña Cuenta.":
+        "You have not entered your username and password in the Account tab yet.",
+    "La última partida se quedó sin memoria (OutOfMemoryError).": "Your last session ran out of memory (OutOfMemoryError).",
+    "El servidor rechazó la conexión por mods Java.": "The server rejected the connection because of Java mods.",
+    "No encuentro Project Zomboid. Instálalo desde Steam.": "Project Zomboid was not found. Install it from Steam.",
+    "No encuentro Project Zomboid. Instálalo desde Steam o elige su carpeta.":
+        "Project Zomboid was not found. Install it from Steam or choose its folder.",
+    "Cierra Project Zomboid antes de continuar.": "Close Project Zomboid before continuing.",
+    "Abre Steam e inicia sesión antes de continuar.": "Open Steam and sign in before continuing.",
+    "Instalación cancelada.": "Installation cancelled.",
+    "ZombieBuddy no ha quedado bien instalado.": "ZombieBuddy was not installed correctly.",
+    "La memoria del juego no ha quedado como se pidió.": "The game memory was not set as requested.",
+    "Ya hay una instalación en marcha.": "An installation is already running.",
+    "Valores de memoria no válidos.": "Invalid memory values.",
+    "Error inesperado": "Unexpected error",
+    "Datos no válidos.": "Invalid data.",
+    "Se aplicará la próxima vez que abras el juego desde el launcher.":
+        "It will apply the next time you open the game from the launcher.",
+    "El juego ya está abierto.": "The game is already open.",
+    "1 problema arreglado.": "1 problem fixed.",
+    "1 cosa que tienes que revisar.": "1 thing you need to check.",
+    "Todo está bien.": "Everything is fine.",
+    "En esa carpeta no está Project Zomboid.": "Project Zomboid is not in that folder.",
+    "El mínimo no puede ser mayor que el máximo.": "The minimum cannot be higher than the maximum.",
+    "El mínimo tiene que ser de al menos 1 GB.": "The minimum must be at least 1 GB.",
+    "Escribe un nombre de usuario.": "Enter a username.",
+    "El nombre de usuario es demasiado largo.": "The username is too long.",
+    "Escribe una contraseña.": "Enter a password.",
+    "No se encuentra ZombieBuddy en el Workshop. Suscribete a la coleccion y espera a que Steam lo descargue.":
+        "ZombieBuddy was not found in the Workshop. Subscribe to the collection and wait for Steam to download it.",
+    "El usuario solo puede tener letras, números, espacios, '_', '-' y '.', hasta 32 caracteres.":
+        "The username can only contain letters, numbers, spaces, '_', '-' and '.', up to 32 characters.",
+    "El servidor que responde en esa dirección NO es Spanish World (identidad distinta). Por seguridad no se "
+    "conecta. Avisa en Discord.":
+        "The server answering at that address is NOT Spanish World (different identity). For your safety the "
+        "launcher will not connect. Please tell us on Discord.",
+    "Comprobaciones previas": "Checks", "Cuenta del servidor": "Server account", "Verificacion final": "Final check",
+}
+
+_PATTERNS: list[tuple[re.Pattern[str], str]] = [(re.compile(p), r) for p, r in [
+    (r"^Faltan o se están actualizando (\d+) mods\. Se ha abierto la colección: pulsa 'Suscribirse a todo' y "
+     r"espera a que Steam termine\.$",
+     r"\1 mods are missing or updating. The collection has been opened: press 'Subscribe to all' and wait for "
+     r"Steam to finish."),
+    (r"^(\d+) mods descargados y al día\.$", r"\1 mods downloaded and up to date."),
+    (r"^No se pudo consultar Steam: (.*)$", r"Could not query Steam: \1"),
+    (r"^Versión (.*) bien instalada\.$", r"Version \1 installed correctly."),
+    (r"^Ajustada a (.*)\.$", r"Set to \1."),
+    (r"^Tienes memoria puesta en las opciones de lanzamiento de Steam.*$",
+     "You have memory set in Steam's launch options and it overrides the launcher. In Steam: Project Zomboid > "
+     "Properties > Launch options, and delete anything with -Xms or -Xmx."),
+    (r"^(\d+) aprobadas y (\d+) que habías denegado, corregidas\.$", r"\1 approved and \2 you had denied, fixed."),
+    (r"^(\d+) mods Java aprobados\.$", r"\1 Java mods approved."),
+    (r"^(\d+) mods Java han cambiado y aún no los ha validado el equipo de Spanish World \((.*)\)\. .*$",
+     r"\1 Java mods have changed and the Spanish World team has not validated them yet (\2). They are not "
+     r"approved automatically: ZombieBuddy will ask you when the game starts. If in doubt, ask on Discord first."),
+    (r"^Usuario (.*) guardado\.$", r"User \1 saved."),
+    (r"^Usuario (.*) guardado otra vez en el juego\.$", r"User \1 saved again in the game."),
+    (r"^Solo quedan (.*) GB libres en el disco del juego\. Libera espacio\.$",
+     r"Only \1 GB free on the game drive. Free up some space."),
+    (r"^(\d+) GB libres\.$", r"\1 GB free."),
+    (r"^(.*) Si vuelve a pasar, usa 'Archivos para soporte'\.$", r"\1 If it happens again, use 'Support files'."),
+    (r"^Steam no ha terminado de descargar (\d+) mods\.$", r"Steam has not finished downloading \1 mods."),
+    (r"^(\d+) problemas arreglados\.$", r"\1 problems fixed."),
+    (r"^(\d+) cosas que tienes que revisar\.$", r"\1 things you need to check."),
+    (r"^Error al reparar: (.*)$", r"Repair error: \1"),
+    (r"^No se pudo guardar en el juego: (.*)$", r"Could not save it in the game: \1"),
+    (r"^El máximo no puede pasar de (\d+) GB en este equipo\.$", r"The maximum cannot exceed \1 GB on this PC."),
+    (r"^La copia del Workshop no trae (.*)$", r"The Workshop copy does not include \1"),
+]]
+
+
+def to_en(text: str) -> str:
+    if not isinstance(text, str) or not text:
+        return text
+    if text in _EXACT:
+        return _EXACT[text]
+    # resumen compuesto: "1 problema arreglado. 2 cosas que..."
+    parts = re.split(r"(?<=\.) (?=\d)", text)
+    if len(parts) > 1:
+        return " ".join(to_en(p) for p in parts)
+    for pat, rep in _PATTERNS:
+        if pat.match(text):
+            return pat.sub(rep, text)
+    return text
