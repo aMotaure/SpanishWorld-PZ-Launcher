@@ -507,6 +507,7 @@
   function welcome() {
     const ov = $('overlay'); ov.hidden = false; ov.replaceChildren();
     const box = h('div', { class: 'welcome' });
+    const firstTime = !(S.data && S.data.lang);
     const paint = () => {
       const lng = (code, label) => h('button', { type: 'button', class: 'welcome__lang' + (S.lang === code ? ' is-on' : ''),
         on: { click: async () => { S.lang = code; await call('set_language', code); renderChrome(); paint(); } } },
@@ -515,8 +516,8 @@
         h('img', { class: 'welcome__coin', src: window.FX.reduced.matches ? 'assets/logo_moneda_estatica.png' : 'assets/logo_moneda.webp', alt: '' }),
         h('img', { class: 'welcome__marca', src: 'assets/marca.webp', alt: 'SpanishWorld PZ Launcher' }),
         h('h1', { text: t('welcome.title') }),
-        h('p', { text: t('welcome.sub') }),
-        h('div', { class: 'welcome__langs' }, lng('es', 'ES'), lng('en', 'EN')),
+        h('p', { text: firstTime ? t('welcome.sub') : t('welcome.back') }),
+        firstTime ? h('div', { class: 'welcome__langs' }, lng('es', 'ES'), lng('en', 'EN')) : null,
         hexButton(t('welcome.enter'), 'play', async () => {
           if (S.data && !S.data.lang) await call('set_language', S.lang);
           ov.hidden = true; ov.replaceChildren(); render();
