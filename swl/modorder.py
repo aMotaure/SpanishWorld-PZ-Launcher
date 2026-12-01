@@ -43,10 +43,25 @@ def read_current(path: str | None = None) -> list[str]:
     return re.findall(r"(?m)^\s*mod\s*=\s*(.+?)\s*,?\s*$", block.group(1))
 
 
-def merged(server_mods: list[str], current: list[str]) -> list[str]:
-    """Mods del servidor en su orden y, detras, los extra que ya tenia el jugador (no se pierden)."""
+def conflicting_extras(server_mods: list[str], current: list[str], infos: dict) -> list[str]:
+    """Mods extra del jugador incompatibles (segun mod.info, en cualquier sentido) con un mod del servidor."""
+    mods = set(normalize(server_mods))
+    out: list[str] = []
+    for m in normalize(current):
+        if m in mods:
+            continue
+        mine = set(infos[m].incompatible) if m in infos else set()
+        theirs = any(m in infos[s].incompatible for s in mods if s in infos)
+        if mine & mods or theirs:
+            out.append(m)
+    return out
+
+
+def merged(server_mods: list[str], current: list[str], drop: list[str] = ()) -> list[str]:
+    """Mods del servidor en su orden y, detras, los extra que ya tenia el jugador (no se pierden),
+    salvo los de `drop` (incompatibles con el servidor)."""
     mods = normalize(server_mods)
-    extra = [m for m in normalize(current) if m not in set(mods)]
+    extra = [m for m in normalize(current) if m not in set(mods) and m not in set(drop)]
     return mods + extra
 
 
@@ -75,12 +90,12 @@ def matches(server_mods: list[str], path: str | None = None) -> bool:
     return current == merged(server_mods, current)
 
 
-def write(server_mods: list[str], backup: BackupSession, path: str | None = None) -> bool:
+def write(server_mods: list[str], backup: BackupSession, path: str | None = None, drop: list[str] = ()) -> bool:
     if not normalize(server_mods):
         raise ValueError("La lista de mods del servidor está vacía")
     path = path or default_txt_path()
     current = read_current(path)
-    mods = merged(server_mods, current)
+    mods = merged(server_mods, current, drop)
     if current == mods:
         return False
     os.makedirs(os.path.dirname(path), exist_ok=True)

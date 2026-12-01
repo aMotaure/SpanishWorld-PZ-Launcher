@@ -87,6 +87,20 @@ class ModCheckTest(unittest.TestCase):
         self.assertEqual(len(lua), 1)
         self.assertEqual(modcheck.overlap_summary(files), [(("A", "B"), 1, "B")])
 
+    def test_player_extra_incompatible_is_dropped(self) -> None:
+        from swl import modorder
+
+        make_mod(self.root, "1", "NeckBody", "incompatible=\\NeckGoth\n")
+        make_mod(self.root, "1", "NeckGoth", "incompatible=\\NeckBody\n")
+        make_mod(self.root, "2", "MioPropio")
+        make_mod(self.root, "3", "Otro", "incompatible=MioPropio2\n")
+        make_mod(self.root, "4", "MioPropio2")
+        infos = modcheck.scan([self.root])
+        server = ["NeckBody", "Otro"]
+        drop = modorder.conflicting_extras(server, ["NeckGoth", "MioPropio", "MioPropio2"], infos)
+        self.assertEqual(drop, ["NeckGoth", "MioPropio2"])
+        self.assertEqual(modorder.merged(server, ["NeckGoth", "MioPropio"], drop), ["NeckBody", "Otro", "MioPropio"])
+
     def test_local_dir_wins_over_workshop(self) -> None:
         make_mod(self.root, "1", "A", "require=Viejo\n")
         local = os.path.join(self.root, "local")

@@ -62,6 +62,7 @@ _EXACT: dict[str, str] = {
     "Sin dependencias que falten ni mods incompatibles activados a la vez.":
         "No missing dependencies and no incompatible mods enabled together.",
     "Ningún mod pisa ficheros de otro.": "No mod overwrites another mod's files.",
+    "Mods incompatibles": "Incompatible mods",
 }
 
 # Frases de los avisos de compatibilidad (llevan ids de mods en medio).
@@ -109,6 +110,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [(re.compile(p), r) for p, r in [
     (r"^No se pudo guardar en el juego: (.*)$", r"Could not save it in the game: \1"),
     (r"^El máximo no puede pasar de (\d+) GB en este equipo\.$", r"The maximum cannot exceed \1 GB on this PC."),
     (r"^La copia del Workshop no trae (.*)$", r"The Workshop copy does not include \1"),
+    (r"^Desactivados porque chocan con mods del servidor: (.*)$", r"Disabled because they clash with server mods: \1"),
 ]]
 
 
