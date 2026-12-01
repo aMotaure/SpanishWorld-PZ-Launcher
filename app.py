@@ -65,6 +65,7 @@ class Api:
         self._update: update.Pending | None = None
         self._watch: gamewatch.LaunchWatch | None = None
         self._menu: tuple[list[str], list[str]] | None = None
+        self._healthy = False
         self._fullscreen = False
         write_log(f"inicio v{__version__} config {self._cfg_origin}")
 
@@ -72,7 +73,6 @@ class Api:
         import time
 
         time.sleep(5)
-        update.cleanup()  # el .old del proceso anterior ya ha terminado de cerrarse
         write_log("interfaz " + ("ok" if os.path.isfile(resource("ui", "index.html")) else "NO ENCONTRADA"))
         try:
             p = update.check_and_download()
@@ -106,6 +106,9 @@ class Api:
             return False
 
     def get_state(self) -> dict:
+        if not self._healthy:  # la interfaz ha arrancado y pide datos: la version es buena
+            self._healthy = True
+            update.mark_healthy()
         try:
             st = account.load_settings()
             si = self._system()
@@ -662,7 +665,10 @@ for _name in ("start_install", "get_progress", "save_account", "play", "get_repa
 def main() -> None:
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True  # los botones de la barra no arrastran
     if "--selftest" not in sys.argv:
-        update.cleanup()
+        vuelta = update.check_rollback()
+        if vuelta:
+            write_log(f"actualizacion fallida: vuelta a la version {vuelta}")
+            return
         try:
             p = update.pending()
             if p and update.apply_and_restart(p):

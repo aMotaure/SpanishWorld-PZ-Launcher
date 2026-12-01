@@ -92,13 +92,58 @@ def _sig_file_ok(exe_bytes: bytes, sig_text: str) -> str | None:
     return lines[0] if trust.verify_exe(lines[0], digest, lines[1]) else None
 
 
+def _marker() -> str:
+    return os.path.join(_download_dir(), "en_prueba.json")
+
+
 def cleanup() -> None:
+    """Borra el .old. Solo cuando la version nueva ya ha demostrado que funciona (mark_healthy)."""
     exe = current_exe()
     if exe and os.path.exists(_paths(exe)[2]):
         try:
             os.remove(_paths(exe)[2])
         except OSError:
             pass
+
+
+def mark_healthy() -> None:
+    """La interfaz ha arrancado y ha pedido datos: la actualizacion es buena."""
+    try:
+        if os.path.exists(_marker()):
+            os.remove(_marker())
+    except OSError:
+        pass
+    cleanup()
+
+
+def check_rollback() -> str | None:
+    """Al arrancar: si la version nueva ya fallo 2 veces sin llegar a la interfaz, vuelve a la anterior (.old)
+    y la abre. Devuelve la version a la que se ha vuelto, o None."""
+    exe = current_exe()
+    if not exe or not os.path.exists(_marker()):
+        return None
+    try:
+        with open(_marker(), encoding="utf-8") as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        m = {}
+    m["intentos"] = int(m.get("intentos", 0)) + 1
+    old = _paths(exe)[2]
+    if m["intentos"] <= 2 or not os.path.exists(old):
+        with open(_marker(), "w", encoding="utf-8") as f:
+            json.dump(m, f)
+        return None
+    try:
+        bad = exe + ".fallida"
+        if os.path.exists(bad):
+            os.remove(bad)
+        os.replace(exe, bad)
+        os.replace(old, exe)
+        os.remove(_marker())
+    except OSError:
+        return None
+    subprocess.Popen([exe] + sys.argv[1:], close_fds=True, cwd=os.path.dirname(exe), env=clean_env())
+    return str(m.get("desde", "anterior"))
 
 
 def check_and_download(current: str = __version__) -> Pending | None:
@@ -169,5 +214,11 @@ def apply_and_restart(p: Pending) -> bool:
         os.remove(new_sig)
     except OSError:
         return False
+    try:
+        os.makedirs(os.path.dirname(_marker()), exist_ok=True)
+        with open(_marker(), "w", encoding="utf-8") as f:
+            json.dump({"desde": __version__, "a": p.version, "intentos": 0}, f)
+    except OSError:
+        pass
     subprocess.Popen([exe] + sys.argv[1:], close_fds=True, cwd=os.path.dirname(exe), env=clean_env())
     return True

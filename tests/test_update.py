@@ -88,6 +88,29 @@ class UpdateTest(unittest.TestCase):
         update.cleanup()
         self.assertFalse(os.path.exists(self.exe + ".old"))
 
+    def test_rollback_after_two_failed_starts(self) -> None:
+        data = b"nuevo"
+        self._put_pending(data, _sig_text(self.priv, data, "1.2.0"))
+        with mock.patch.object(update.subprocess, "Popen"):
+            self.assertTrue(update.apply_and_restart(update.pending("1.1.2")))
+            self.assertIsNone(update.check_rollback())  # 1.er arranque sin interfaz
+            self.assertIsNone(update.check_rollback())  # 2.º
+            self.assertEqual(update.check_rollback(), update.__version__)  # 3.º: vuelve
+        with open(self.exe, "rb") as f:
+            self.assertEqual(f.read(), b"viejo")
+        self.assertTrue(os.path.exists(self.exe + ".fallida"))
+
+    def test_healthy_keeps_new_version(self) -> None:
+        data = b"nuevo"
+        self._put_pending(data, _sig_text(self.priv, data, "1.2.0"))
+        with mock.patch.object(update.subprocess, "Popen"):
+            update.apply_and_restart(update.pending("1.1.2"))
+        update.mark_healthy()
+        self.assertIsNone(update.check_rollback())
+        self.assertFalse(os.path.exists(self.exe + ".old"))
+        with open(self.exe, "rb") as f:
+            self.assertEqual(f.read(), b"nuevo")
+
     def test_pending_rejects_tampered_or_old(self) -> None:
         data = b"nuevo"
         self._put_pending(b"manipulado", _sig_text(self.priv, data, "1.2.0"))
