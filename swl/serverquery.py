@@ -13,6 +13,7 @@ import struct
 from dataclasses import dataclass
 
 _REQ = b"\xff\xff\xff\xffTSource Engine Query\x00"
+_RULES_REQ = b"\xff\xff\xff\xffV"
 
 
 def persistent_id(steam_id: int | None) -> bool:
@@ -70,5 +71,58 @@ def query(host: str, port: int, timeout: float = 2.5) -> ServerInfo | None:
             if edf & 0x10 and p + 8 <= len(d):
                 steam_id = struct.unpack("<Q", d[p:p + 8])[0]
         return ServerInfo(name[:80], players, max_players, steam_id)
+    except (OSError, ValueError, IndexError, struct.error):
+        return None
+
+
+def _parse_rules(data: bytes) -> dict[str, str]:
+    if data[:5] != b"\xff\xff\xff\xffE" or len(data) < 7:
+        raise ValueError("respuesta A2S_RULES invalida")
+    count = struct.unpack_from("<H", data, 5)[0]
+    pos = 7
+    out: dict[str, str] = {}
+    for _ in range(count):
+        end = data.index(b"\x00", pos)
+        key = data[pos:end].decode("utf-8", "replace")
+        pos = end + 1
+        end = data.index(b"\x00", pos)
+        out[key] = data[pos:end].decode("utf-8", "replace")
+        pos = end + 1
+    return out
+
+
+def _receive_rules(sock: socket.socket) -> bytes:
+    first, _ = sock.recvfrom(65535)
+    if first[:4] != b"\xfe\xff\xff\xff":
+        return first
+    packets: dict[int, bytes] = {}
+    packet_id = first[4:8]
+    current = first
+    total = 0
+    while True:
+        if current[:8] != b"\xfe\xff\xff\xff" + packet_id or len(current) < 12:
+            raise ValueError("paquete A2S dividido invalido")
+        total = current[8]
+        number = current[9]
+        packets[number] = current[12:]
+        if len(packets) >= total:
+            return b"".join(packets[i] for i in range(total))
+        current, _ = sock.recvfrom(65535)
+
+
+def rules(host: str, port: int, timeout: float = 2.5) -> dict[str, str] | None:
+    try:
+        ip = socket.gethostbyname(host)
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(timeout)
+        try:
+            sock.sendto(_RULES_REQ + b"\xff\xff\xff\xff", (ip, port))
+            challenge, _ = sock.recvfrom(4096)
+            if challenge[:5] != b"\xff\xff\xff\xffA" or len(challenge) < 9:
+                return None
+            sock.sendto(_RULES_REQ + challenge[5:9], (ip, port))
+            return _parse_rules(_receive_rules(sock))
+        finally:
+            sock.close()
     except (OSError, ValueError, IndexError, struct.error):
         return None
