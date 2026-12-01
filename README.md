@@ -136,6 +136,8 @@ La historia de Spanish World con las imágenes del servidor. **Arrastra la image
 
 **¿Toca mis partidas guardadas?** No. Solo toca `ProjectZomboid64.json`, `ProjectZomboid64.bat`, los ficheros de ZombieBuddy, tu `default.txt` (añade los del servidor y conserva los tuyos), las aprobaciones de ZombieBuddy y la entrada del servidor en tus favoritos. De todo hace copia antes.
 
+**¿Tengo que descargar cada versión nueva?** No. Desde la 1.1.2 el launcher se actualiza solo: al abrirlo descarga la versión nueva, comprueba que es auténtica y te ofrece **Actualizar ahora**. Si no lo pulsas, se aplica la próxima vez que lo abras.
+
 **¿Puedo cambiar la RAM?** Sí, en **Opciones avanzadas**. Viene marcada (★) la recomendada para tu equipo.
 
 **¿Por qué me vuelve a preguntar ZombieBuddy por un mod?** Porque ese mod se ha actualizado y el equipo aún no ha validado la versión nueva. «Reparar» te dice cuál es. Si dudas, pregunta en Discord antes de aceptar.
@@ -162,6 +164,8 @@ python -m venv .venv && .venv\Scripts\pip install --require-hashes --no-deps -r 
 node ui\tests\contract.test.js            # contrato y seguridad de la interfaz
 build.bat                                 # genera dist\SpanishWorldLauncher.exe
 python tools\firma.py jars|firmar|comprobar   # configuración firmada (solo el mantenedor)
+python tools\firma.py exe vX.Y.Z          # firma el .exe de un release: los launchers se actualizan solos
+python tools\orden.py --mods <fichero>    # orden de carga calculado para AMP (mismo motor que el launcher)
 ```
 
 - `app.py`: ventana pywebview y puente con la interfaz.
