@@ -363,7 +363,7 @@
     "tiktok": "https://www.tiktok.com/@spanishworldserver"
   },
   "remote_config_url": "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Launcher/main/launcher_config.json",
-  "sequence": 5,
+  "sequence": 6,
   "approved_jars": {
     "VanillaCameraExpansion": {
       "workshop_id": "3817699144",
@@ -386,7 +386,8 @@
     "SW_AnimCompress": {
       "workshop_id": "3834741758",
       "sha256": [
-        "b5103b6faa6c945b6373d81287800d985c3fe841ea4bde81bda71bd513717ea5"
+        "b5103b6faa6c945b6373d81287800d985c3fe841ea4bde81bda71bd513717ea5",
+        "e6f1652c898da0994d077e1cd197be5e67dcfcbad68c9a1b7d23728ebe3d75fe"
       ]
     },
     "SW_MemoriaCliente": {
@@ -426,7 +427,7 @@
       ]
     }
   },
-  "signed_at": "2026-12-01T02:54:55Z",
+  "signed_at": "2026-12-01T04:24:40Z",
   "order_rules": {
     "chains": [
       [
