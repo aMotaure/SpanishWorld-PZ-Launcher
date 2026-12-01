@@ -184,11 +184,29 @@
   }
   async function doPlay() {
     if (!S.data.has_account) { toast(t('acc.need'), 'bad'); navigate('account'); return; }
-    const r = await call('play');
+    let r = await call('play', false);
+    if (r && r.error === 'low_memory') {
+      const go = await confirmBox(t('mem.title'), t('mem.text', { free: r.free_gb, need: r.need_gb }), t('mem.play'), t('mem.cancel'));
+      if (!go) return;
+      r = await call('play', true);
+    }
     if (r && r.ok && r.watch) launchScreen();
     else if (r && r.ok) toast('Spanish World…', 'ok');
     else if (r && r.error === 'need_account') { toast(t('acc.need'), 'bad'); navigate('account'); }
     else toast((r && r.error) || t('err.generic'), 'bad');
+  }
+
+  /* cuadro de confirmacion propio (sin alert/confirm del navegador) */
+  function confirmBox(title, text, okText, cancelText) {
+    return new Promise((resolve) => {
+      const close = (v) => { box.remove(); resolve(v); };
+      const box = h('div', { class: 'cbox', role: 'dialog' }, h('div', { class: 'cbox__panel' },
+        h('h3', { text: title }), h('p', { text: text }),
+        h('div', { class: 'cbox__btns' },
+          h('button', { class: 'ls__btn', type: 'button', text: okText, on: { click: () => close(true) } }),
+          h('button', { class: 'ls__btn ls__btn--ghost', type: 'button', text: cancelText, on: { click: () => close(false) } }))));
+      document.body.append(box);
+    });
   }
 
   /* ---------- pantalla de carga mientras el juego arranca detras ---------- */
@@ -592,6 +610,22 @@
     ov.append(box); paint();
   }
 
+  /* la ultima partida se cerro de golpe: ofrecer soporte */
+  function crashBanner(d) {
+    const old = $('crash');
+    if (!d.crash || S.view === 'support') { if (old) old.remove(); return; }
+    const bar = h('div', { id: 'crash', class: 'upd upd--warn', role: 'status' },
+      ico('headset', 'upd__ico'),
+      h('span', { text: t('crash.text') }),
+      h('button', { class: 'upd__btn', type: 'button', text: t('crash.support'), on: { click: async () => {
+        await call('dismiss_crash'); S.data.crash = null; bar.remove(); navigate('support');
+      } } }),
+      h('button', { class: 'upd__x', type: 'button', 'aria-label': t('crash.close'), text: '×', on: { click: async () => {
+        await call('dismiss_crash'); S.data.crash = null; bar.remove();
+      } } }));
+    if (old) old.replaceWith(bar); else $('app').append(bar);
+  }
+
   /* aviso de actualizacion descargada (el motor ya ha verificado la firma) */
   function updateBanner(d) {
     const old = $('upd');
@@ -634,6 +668,7 @@
     const d = S.data; if (!d) return;
     renderChrome();
     updateBanner(d);
+    if (!(d.update && d.update.ready)) crashBanner(d);
     const v = $('view');
     const views = { home: viewHome, install: viewInstall, account: viewAccount, repair: viewRepair, support: viewSupport, server: viewServer };
     v.replaceChildren(views[S.view](d));

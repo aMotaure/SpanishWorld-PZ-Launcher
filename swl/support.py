@@ -22,6 +22,19 @@ def _newest(paths: list[str]) -> str | None:
     return max(paths, key=os.path.getmtime) if paths else None
 
 
+def last_crash(game_dir: str | None, seen: float = 0.0, max_age_s: float = 3 * 86400) -> float | None:
+    """Fecha del hs_err_pid mas reciente (cierre de golpe del juego) si es posterior a `seen` y de los ultimos dias."""
+    import time
+
+    zomboid = os.path.join(os.path.expanduser("~"), "Zomboid")
+    dirs = [zomboid] + ([game_dir] if game_dir else [])
+    hs = _newest([p for d in dirs for p in glob.glob(os.path.join(d, "hs_err_pid*.log"))])
+    if not hs:
+        return None
+    t = os.path.getmtime(hs)
+    return t if t > seen and time.time() - t < max_age_s else None
+
+
 def candidate_files(game_dir: str | None) -> dict[str, str]:
     """nombre en el paquete -> ruta real. Solo lo que existe."""
     zomboid = os.path.join(os.path.expanduser("~"), "Zomboid")

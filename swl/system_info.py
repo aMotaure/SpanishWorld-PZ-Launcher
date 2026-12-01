@@ -32,6 +32,28 @@ def installed_ram_gb() -> int:
     return round(m.ullTotalPhys / 1024 ** 3)
 
 
+def commit_free_gb() -> float | None:
+    """Memoria comprometida libre (RAM + archivo de paginacion) en GB. El juego con toda la coleccion llega a
+    ~18-20 GB; si Windows no los tiene, se cierra a mitad de carga ("insufficient memory", visto el 30/11)."""
+    class MemStatus(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+
+    try:
+        m = MemStatus()
+        m.dwLength = ctypes.sizeof(MemStatus)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            return None
+        return round(m.ullAvailPageFile / 1024 ** 3, 1)
+    except (AttributeError, OSError):
+        return None
+
+
 def _reg(hive_name: str, key: str, value: str) -> object | None:
     try:
         import winreg

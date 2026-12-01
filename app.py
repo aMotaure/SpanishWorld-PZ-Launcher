@@ -18,6 +18,7 @@ from swl import (__version__, account, collection, config, flow, gamewatch, i18n
                  repair, serverquery, steam, support, system_info, update, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
+MIN_COMMIT_GB = 18  # memoria comprometida libre que necesita el juego con toda la coleccion (medido 30/11-01/12)
 USERNAME_RE = re.compile(r"[A-Za-z0-9_.\- ]{1,32}")
 _CTRL = re.compile(r"[\x00-\x1f\x7f<>]")
 
@@ -144,6 +145,7 @@ class Api:
                 pass
             return {
                 "version": __version__, "lang": st.get("lang"), "first_run": not st.get("lang"),
+                "crash": support.last_crash(game, float(st.get("crash_seen", 0) or 0)),
                 "update": {"ready": self._update is not None,
                            "version": self._update.version if self._update else None},
                 "system": {"cpu": si.cpu, "gpu": gpu.name if gpu else "?", "vram_gb": gpu.vram_gb if gpu else None,
@@ -312,7 +314,11 @@ class Api:
             return {"ok": False, "error": f"No se pudo guardar en el juego: {e}"}
         return {"ok": True}
 
-    def play(self) -> dict:
+    def play(self, ignore_memory: bool = False) -> dict:
+        free = system_info.commit_free_gb()
+        if not ignore_memory and free is not None and free < MIN_COMMIT_GB:
+            write_log(f"play: poca memoria libre ({free} GB de {MIN_COMMIT_GB}), se avisa")
+            return {"ok": False, "error": "low_memory", "free_gb": free, "need_gb": MIN_COMMIT_GB}
         st = account.load_settings()
         pwd_hash = account.get_pwd_hash(st)
         if not (st.get("username") and pwd_hash):
@@ -604,6 +610,12 @@ class Api:
         self._reveal_game()
         if self._window:
             self._window.destroy()
+        return {"ok": True}
+
+    def dismiss_crash(self) -> dict:
+        st = account.load_settings()
+        st["crash_seen"] = time.time()  # vale para los hs_err de Zomboid y de la carpeta del juego
+        account.save_settings(st)
         return {"ok": True}
 
     def get_update(self) -> dict:

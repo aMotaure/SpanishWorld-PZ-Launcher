@@ -461,3 +461,14 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   background: var(--cyan); color: var(--bg0); }
 .ls__btn--ghost { background: transparent; color: var(--txt); border: 1px solid rgba(255, 255, 255, .3); }
 @media (prefers-reduced-motion: reduce) { .ls__fill { animation: none; } }
+
+/* cuadro de confirmacion */
+.cbox { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: rgba(5, 5, 14, .7); }
+.cbox__panel { max-width: 560px; padding: 22px 26px; border-radius: 12px; background: rgba(16, 9, 29, .98); border: 1.5px solid var(--amber);
+  box-shadow: 0 0 22px rgba(255, 200, 87, .3); font: 500 15px "Outfit"; color: var(--txt); }
+.cbox__panel h3 { margin: 0 0 10px; font: 800 19px "Outfit"; color: var(--amber); }
+.cbox__btns { display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+.upd--warn { border-color: var(--amber); box-shadow: 0 0 14px rgba(255, 200, 87, .35); }
+.upd--warn .upd__ico { color: var(--amber); }
+.upd--warn .upd__btn { background: var(--amber); }
+.upd__x { border: 0; background: transparent; color: var(--txt2); font: 700 18px "Outfit"; cursor: pointer; padding: 0 6px; }

@@ -22,6 +22,7 @@
   function state() {
     return {
       version: '1.1.4', lang: st.lang, first_run: !st.lang,
+      crash: q.get('crash') === '1' && !st.crashSeen ? 1796116151 : null,
       update: { ready: q.get('update') === '1', version: q.get('update') === '1' ? '1.1.5' : null },
       system: { cpu: 'AMD Ryzen 9 7950X3D', gpu: 'NVIDIA GeForce RTX 4070 Ti SUPER', vram_gb: 16,
         ram_gb: lowram ? 12 : 32, os: 'Windows 11 Pro (64 bits)', disk_free_gb: 312, disk_total_gb: 931,
@@ -101,8 +102,9 @@
       if (!p && !st.account.has_password) return { ok: false, error: 'Escribe una contraseña.' };
       st.account = { username: u, remember: !!r, has_password: true }; return { ok: true };
     },
-    play: async () => {
+    play: async (ignoreMemory) => {
       if (!st.account.has_password) return { ok: false, error: 'need_account' };
+      if (q.get('lowmem') === '1' && !ignoreMemory) return { ok: false, error: 'low_memory', free_gb: 9.4, need_gb: 18 };
       st.launch = { t0: Date.now(), forced: false };
       return { ok: true, watch: true };
     },
@@ -140,6 +142,7 @@
     open_url: async () => ({ ok: true }),
     choose_game_dir: async () => ({ path: null }),
     window_minimize: async () => ({ ok: true }),
+    dismiss_crash: async () => { st.crashSeen = true; return { ok: true }; },
     get_update: async () => ({ ready: q.get('update') === '1', version: q.get('update') === '1' ? '1.1.5' : null }),
     apply_update: async () => ({ ok: true }),
     window_close: async () => ({ ok: true })
