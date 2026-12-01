@@ -191,6 +191,30 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(S.lang === 'en' ? 'en-GB' : 'es-ES');
   }
+  function durationLabel(seconds) {
+    const minutes = Math.max(0, Math.round(seconds / 60));
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    if (hours && rest) return t('time.hoursMinutes', { h: hours, m: rest });
+    if (hours) return t('time.hours', { h: hours });
+    return t('time.minutes', { m: minutes });
+  }
+  function humanDate(value, withCountdown) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    const now = new Date();
+    const sameDay = date.toDateString() === now.toDateString();
+    const time = date.toLocaleTimeString(S.lang === 'en' ? 'en-GB' : 'es-ES', { hour: '2-digit', minute: '2-digit' });
+    const base = sameDay ? t('time.todayAt', { time: time }) : date.toLocaleString(S.lang === 'en' ? 'en-GB' : 'es-ES', { dateStyle: 'short', timeStyle: 'short' });
+    const seconds = (date.getTime() - now.getTime()) / 1000;
+    return withCountdown && seconds > 0 ? base + ' (' + t('time.in', { duration: durationLabel(seconds) }) + ')' : base;
+  }
+  function sourceLabel(s) {
+    if (s.source === 'api') return t('srvp.live', { age: durationLabel(s.age_s || 0) });
+    if (s.source === 'cache') return t('srvp.saved', { age: durationLabel(s.age_s || 0) });
+    return t('srvp.direct');
+  }
   function noticeBanner(d, limit) {
     const notices = ((d.server || {}).notices || []).filter((n) => !n.until || new Date(n.until) > new Date());
     if (!notices.length) return null;
@@ -618,16 +642,21 @@
     }
     const lore = (window.LORE[S.lang] || window.LORE.es);
     const s = d.server || {};
+    const state = s.state || (s.online ? 'up' : 'down');
     const facts = h('div', { class: 'server-facts' },
-      h('span', {}, h('b', { text: t('srvp.state') }), h('em', { text: t('st.' + (s.state || (s.online ? 'up' : 'down'))) })),
+      h('span', {}, h('b', { text: t('srvp.state') }), h('em', { class: 'server-state server-state--' + state }, h('i'), h('span', { text: t('st.' + state) }))),
+      h('span', {}, h('b', { text: t('srvp.players') }), h('em', { text: s.players === null || s.players === undefined ? '—' : s.players + '/' + s.max_players })),
+      h('span', {}, h('b', { text: t('srvp.restart') }), h('em', { text: humanDate(s.next_restart_at, true) })),
+      h('span', {}, h('b', { text: t('srvp.since') }), h('em', { text: humanDate(s.since || s.loaded_at, false) })),
       h('span', {}, h('b', { text: t('srvp.version') }), h('em', { text: s.game_version || '—' })),
-      h('span', {}, h('b', { text: t('srvp.mods') }), h('em', { text: s.mod_count === null || s.mod_count === undefined ? '—' : s.mod_count })),
-      h('span', {}, h('b', { text: t('srvp.since') }), h('em', { text: dateLabel(s.since || s.loaded_at) })),
-      h('span', {}, h('b', { text: t('srvp.restart') }), h('em', { text: dateLabel(s.next_restart_at) })),
-      h('span', {}, h('b', { text: t('srvp.source') }), h('em', { text: t('srv.source.' + (s.source || 'local')) })));
+      h('span', {}, h('b', { text: t('srvp.mods') }), h('em', { text: s.mod_count === null || s.mod_count === undefined ? '—' : s.mod_count })));
+    const pending = s.pending && s.pending.length
+      ? h('div', { class: 'server-pending', text: t('srvp.pending', { time: humanDate(s.next_restart_at, false) }) }) : null;
+    const statusPanel = h('div', { class: 'server-status' }, facts, pending, noticeBanner(d),
+      h('div', { class: 'server-source', text: sourceLabel(s) }));
     return h('div', { class: 'server' },
       h('section', { class: 'panel p-gallery' }, gallery),
-      panel('p-server-status', 'info', t('srvp.status'), t('srvp.statusSub'), facts, noticeBanner(d)),
+      panel('p-server-status', 'info', t('srvp.status'), t('srvp.statusSub'), statusPanel),
       panel('p-lore', 'globe', t('lore.title'), t('srvp.sub'),
         h('div', { class: 'lore' }, h('div', { class: 'lore__cols' }, lore.map((pp) => h('p', { text: pp }))))));
   }

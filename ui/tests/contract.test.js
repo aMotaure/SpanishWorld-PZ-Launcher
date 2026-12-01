@@ -51,4 +51,10 @@ assert.strictEqual(window.LORE.es.length, window.LORE.en.length, 'lore ES/EN dis
 for (const key of ['srv.restartIn', 'srvp.status', 'st.maintenance', 'play.enterAnyway', 'play.wait']) {
   assert.ok(es.includes(key), 'falta texto ' + key);
 }
+for (const key of ['srvp.players', 'srvp.pending', 'srvp.live', 'srvp.saved', 'srvp.direct', 'time.todayAt', 'time.in']) {
+  assert.ok(es.includes(key), 'falta texto humano ' + key);
+}
+assert.ok(app.includes("class: 'server-state server-state--'"), 'el estado no tiene punto de color por estado');
+assert.ok(app.includes("class: 'server-pending'"), 'falta el aviso destacado de mods pendientes');
+assert.ok(app.includes("class: 'server-source'"), 'falta el pie de procedencia de datos');
 console.log('contract.test.js: OK (' + calls.size + ' llamadas, ' + es.length + ' textos)');
