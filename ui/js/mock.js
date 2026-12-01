@@ -21,7 +21,7 @@
   ];
   function state() {
     return {
-      version: '1.1.4', lang: st.lang, first_run: !st.lang,
+      version: '1.1.5', lang: st.lang, first_run: !st.lang,
       crash: q.get('crash') === '1' && !st.crashSeen ? 1796116151 : null,
       update: { ready: q.get('update') === '1', version: q.get('update') === '1' ? '1.1.5' : null },
       system: { cpu: 'AMD Ryzen 9 7950X3D', gpu: 'NVIDIA GeForce RTX 4070 Ti SUPER', vram_gb: 16,

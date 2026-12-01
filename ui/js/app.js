@@ -226,7 +226,7 @@
     const box = h('div', { id: 'launch', class: 'ls', role: 'status' },
       slides, h('div', { class: 'ls__shade' }),
       h('header', { class: 'ls__brand' },
-        h('img', { class: 'ls__coin', src: window.FX.reduced.matches ? 'assets/logo_moneda_estatica.png' : 'assets/logo_moneda.webp', alt: '' }),
+        h('img', { class: 'ls__coin', src: 'assets/logo_moneda_estatica.png', alt: '' }),
         h('img', { class: 'ls__marca', src: 'assets/marca.webp', alt: 'Spanish World' })),
       h('div', { class: 'ls__bottom' },
         phase,
@@ -234,7 +234,13 @@
         h('div', { class: 'ls__row' }, quip)),
       showBtn, msg);
     document.body.append(box);
-    new window.FX.Zombie(zcv);
+    // Mientras el juego carga, la pagina tiene que gastar lo minimo (medido: la version animada le quitaba ~2 min):
+    // fuera la lluvia y la interfaz de detras, zombi a 4 imagenes/s, moneda fija.
+    window.FX.matrix.stop();
+    $('app').style.visibility = 'hidden';
+    const z = new window.FX.Zombie(zcv); z.alive = false;
+    const zTimer = setInterval(() => { z.frame = (z.frame + 1) % 12; z.draw(); }, 250);
+    const restore = () => { clearInterval(zTimer); $('app').style.visibility = ''; window.FX.matrix.run(); };
     const quips = t('ls.quips').split('|');
     let qi = Math.floor(Math.random() * quips.length);
     const nextQuip = () => { quip.classList.remove('is-in'); setTimeout(() => { quip.textContent = quips[qi++ % quips.length]; quip.classList.add('is-in'); }, 350); };
@@ -242,8 +248,8 @@
     let si = 0;
     const timers = [setInterval(nextQuip, 5200), setInterval(() => {
       slides[si].classList.remove('is-on'); si = (si + 1) % N; slides[si].classList.add('is-on');
-    }, 7000)];
-    const stop = () => timers.forEach(clearInterval);
+    }, 12000)];
+    const stop = () => { timers.forEach(clearInterval); clearInterval(zTimer); };
     const fail = (key, retry) => {
       stop(); showBtn.hidden = true;
       msg.hidden = false;
@@ -251,11 +257,11 @@
         retry ? h('button', { class: 'ls__btn', type: 'button', text: t('ls.restartSteam'), on: { click: async (e) => {
           e.target.disabled = true; e.target.textContent = t('ls.restartingSteam');
           const r = await call('launch_restart_steam');
-          box.remove();
+          box.remove(); restore();
           if (r && r.ok && r.watch) launchScreen(); else { toast((r && r.error) || t('err.generic'), 'bad'); await refresh(); render(); }
         } } }) : null,
-        h('button', { class: 'ls__btn', type: 'button', text: t('ls.back'), on: { click: async () => { await call('launch_back'); box.remove(); await refresh(); render(); } } }),
-        h('button', { class: 'ls__btn ls__btn--ghost', type: 'button', text: t('ls.support'), on: { click: async () => { await call('launch_back'); box.remove(); navigate('support'); } } })));
+        h('button', { class: 'ls__btn', type: 'button', text: t('ls.back'), on: { click: async () => { await call('launch_back'); box.remove(); restore(); await refresh(); render(); } } }),
+        h('button', { class: 'ls__btn ls__btn--ghost', type: 'button', text: t('ls.support'), on: { click: async () => { await call('launch_back'); box.remove(); restore(); navigate('support'); } } })));
     };
     let shown = 0;
     (async function poll() {
