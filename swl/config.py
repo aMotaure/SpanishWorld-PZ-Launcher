@@ -10,6 +10,7 @@ Reglas (fail closed):
 from __future__ import annotations
 
 import json
+import base64
 import os
 import re
 import sys
@@ -19,6 +20,10 @@ from . import trust
 
 USER_AGENT = "SpanishWorldLauncher"
 MAX_BYTES = 512 * 1024
+STATUS_URLS = {
+    "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Status/live/pz-status.json",
+    "https://drive.usercontent.google.com/download",
+}
 
 
 class ConfigError(RuntimeError):
@@ -43,6 +48,8 @@ def validate(cfg: dict) -> None:
     srv = cfg.get("server", {})
     need(re.fullmatch(r"[A-Za-z0-9.-]{3,253}", str(srv.get("host", ""))) is not None, "server.host")
     need(isinstance(srv.get("port"), int) and 1 <= srv["port"] <= 65535, "server.port")
+    if "steam_id" in srv:
+        need(isinstance(srv["steam_id"], int) and srv["steam_id"] > 0, "server.steam_id")
     zb = cfg.get("zombiebuddy", {})
     need(all(re.fullmatch(r"\d{6,12}", str(w)) for w in zb.get("workshop_ids", [])), "zombiebuddy.workshop_ids")
     need(zb.get("files") == ["zbNative.dll", "ZombieBuddy.jar"], "zombiebuddy.files")
@@ -62,6 +69,26 @@ def validate(cfg: dict) -> None:
              f"approved_jars.{mid}")
     for k, url in cfg.get("links", {}).items():
         need(isinstance(url, str) and url.startswith("https://"), f"links.{k}")
+    if "status" in cfg:
+        status = cfg["status"]
+        need(isinstance(status, dict), "status")
+        urls = status.get("urls")
+        need(isinstance(urls, list) and 0 < len(urls) <= 2 and all(u in STATUS_URLS for u in urls), "status.urls")
+        keys = status.get("keys")
+        need(isinstance(keys, list) and 0 < len(keys) <= 3, "status.keys")
+        for key in keys:
+            try:
+                raw_key = base64.b64decode(key, validate=True)
+            except (TypeError, ValueError):
+                raw_key = b""
+            need(len(raw_key) == 32, "status.keys")
+        need(isinstance(status.get("max_age_s"), int) and 60 <= status["max_age_s"] <= 86400,
+             "status.max_age_s")
+        schedule = status.get("schedule")
+        need(isinstance(schedule, dict) and schedule.get("tz") == "Europe/Madrid", "status.schedule.tz")
+        hours = schedule.get("hours")
+        need(isinstance(hours, list) and 0 < len(hours) <= 24 and
+             all(isinstance(h, int) and 0 <= h <= 23 for h in hours), "status.schedule.hours")
 
 
 def _parse_signed(data: bytes, sig: str, origin: str) -> dict:

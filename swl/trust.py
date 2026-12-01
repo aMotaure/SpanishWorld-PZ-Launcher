@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 
 SIGNATURE_DOMAIN = b"SpanishWorldLauncher/config/v1\n"
+STATUS_DOMAIN = b"SpanishWorld/status/v1\n"
 
 # Clave publica del mantenedor (Ed25519, 32 bytes en base64). La genera tools/firma.py.
 PUBLIC_KEYS: tuple[str, ...] = (
@@ -34,7 +35,8 @@ def verify_exe(version: str, sha256_hex: str, signature_b64: str) -> bool:
     return verify(exe_message(version, sha256_hex), signature_b64, EXE_DOMAIN)
 
 
-def verify(data: bytes, signature_b64: str, domain: bytes = SIGNATURE_DOMAIN) -> bool:
+def verify(data: bytes, signature_b64: str, domain: bytes = SIGNATURE_DOMAIN,
+           keys: tuple[str, ...] | list[str] | None = None) -> bool:
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
@@ -44,10 +46,14 @@ def verify(data: bytes, signature_b64: str, domain: bytes = SIGNATURE_DOMAIN) ->
         return False
     if len(sig) != 64:
         return False
-    for key in PUBLIC_KEYS:
+    for key in keys if keys is not None else PUBLIC_KEYS:
         try:
             Ed25519PublicKey.from_public_bytes(base64.b64decode(key)).verify(sig, domain + data)
             return True
         except (InvalidSignature, ValueError):
             continue
     return False
+
+
+def verify_status(payload: bytes, sig_b64: str, keys: list[str]) -> bool:
+    return verify(payload, sig_b64, STATUS_DOMAIN, keys)

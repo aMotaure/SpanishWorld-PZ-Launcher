@@ -92,6 +92,26 @@ class SecurityTest(unittest.TestCase):
         with self.assertRaises(config.ConfigError):
             config._fetch("https://evil.example/launcher_config.json")
 
+    def test_optional_status_block_and_steam_id(self) -> None:
+        _key, pub = _keypair()
+        good = dict(self.base)
+        good["server"] = dict(good["server"], steam_id=123456789)
+        good["status"] = {"urls": ["https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Status/live/pz-status.json"],
+                          "keys": [pub], "max_age_s": 28800,
+                          "schedule": {"tz": "Europe/Madrid", "hours": [0, 6, 12, 18]}}
+        config.validate(good)
+        for status in (
+            dict(good["status"], urls=["https://evil.example/status.json"]),
+            dict(good["status"], keys=[pub] * 4),
+            dict(good["status"], keys=["no-es-base64"]),
+            dict(good["status"], max_age_s="28800"),
+            dict(good["status"], schedule={"tz": "UTC", "hours": [0]}),
+            dict(good["status"], schedule={"tz": "Europe/Madrid", "hours": [24]}),
+        ):
+            bad = dict(good, status=status)
+            with self.assertRaises(config.ConfigError):
+                config.validate(bad)
+
     def test_dpapi_roundtrip_and_tamper(self) -> None:
         tok = dpapi.protect(b"secreto")
         self.assertNotIn("secreto", tok)
