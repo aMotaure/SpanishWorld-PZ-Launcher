@@ -53,6 +53,7 @@ El riesgo principal es este: el launcher aprueba mods Java en ZombieBuddy, y un 
   1. Sube la versión en `swl/__init__.py`, haz commit y crea la etiqueta `vX.Y.Z`. GitHub Actions compila el `.exe`.
   2. Cuando termine, ejecuta `python tools/firma.py exe vX.Y.Z`: baja el `.exe`, comprueba que lo compiló GitHub Actions, lo firma y sube `SpanishWorldLauncher.exe.sig`.
   3. Desde ese momento, cada launcher que se abra lo descarga, comprueba la firma y avisa con «Actualizar ahora»; si no se pulsa, se aplica la próxima vez que se abra.
+  4. **Siempre:** comprueba que el botón «DESCARGA AQUÍ» del README lleva a la versión nueva (el enlace es `releases/latest/download/...`; no se pone nunca un número de versión fijo). Si el release sale como borrador o prerelease, `latest` no cambia.
 - **Recomendado en GitHub:**
   - 2FA en la cuenta;
   - protección de la rama `main` (sin push forzado, con revisión);
