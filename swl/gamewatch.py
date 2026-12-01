@@ -1,0 +1,214 @@
+"""Seguimiento del arranque del juego tras pulsar JUGAR (pantalla de carga del launcher).
+
+Lee en directo el DebugLog nuevo del juego y traduce sus fases a un porcentaje real. El juego
+carga detras del launcher (que va a pantalla completa y encima de todo) sin recibir el foco: el
+launcher quita "Pausar cuando se pierda el foco" (launch.disable_focus_pause). El relevo es cuando
+SW_AutologinLauncher escribe "conectando": en ese momento el juego ya pinta la imagen de carga
+de Spanish World.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import ctypes.wintypes as wt
+import glob
+import os
+import re
+import subprocess
+import threading
+import time
+from dataclasses import dataclass, field
+
+# (clave, patron en el DebugLog, porcentaje al llegar). Textos del juego en espanol e ingles.
+PHASES: list[tuple[str, str | None, int]] = [
+    ("boot", None, 0),
+    ("mods", r"Loading Mods", 4),
+    ("scripts", r"Cargando scripts|Loading Scripts|texturepack: loading", 24),
+    ("clothing", r"Cargando ropa|Loading Clothing", 27),
+    ("lua", r"Cargando Lua|Loading Lua", 30),
+    ("models", r"modelos y animaciones|models and animations", 55),
+    ("booting", r"Iniciando el juego|Game booting", 84),
+    ("connecting", r"\[SW_AutologinLauncher\] conectando", 96),
+]
+# Duraciones esperadas (s) de cada fase hasta la siguiente; se ajustan con lo medido en este PC.
+DEFAULT_TIMINGS: dict[str, float] = {"boot": 8, "mods": 37, "scripts": 5, "clothing": 5, "lua": 43,
+                                     "models": 52, "booting": 14}
+_RX = [(k, re.compile(p), pct) for k, p, pct in PHASES if p]
+START_TIMEOUT_S = 150
+MENU_GRACE_S = 40
+TOTAL_TIMEOUT_S = 20 * 60
+
+user32 = ctypes.WinDLL("user32", use_last_error=True) if os.name == "nt" else None
+
+
+def _game_pid() -> int | None:
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq ProjectZomboid64.exe", "/FO", "CSV", "/NH"],
+                             capture_output=True, text=True, timeout=10,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r'"ProjectZomboid64\.exe","(\d+)"', out, re.I)
+    return int(m.group(1)) if m else None
+
+
+def _window_of(pid: int) -> int | None:
+    if not user32:
+        return None
+    found: list[int] = []
+    proc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+    def cb(hwnd: int, _l: int) -> bool:
+        p = wt.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+        if p.value == pid and user32.IsWindowVisible(hwnd) and user32.GetWindowTextLengthW(hwnd) > 0:
+            found.append(hwnd)
+        return True
+
+    user32.EnumWindows(proc(cb), 0)
+    return found[0] if found else None
+
+
+def focus(hwnd: int) -> None:
+    """Da el foco a la ventana del juego (SetForegroundWindow a secas falla entre procesos)."""
+    if not user32 or not hwnd:
+        return
+    if user32.GetForegroundWindow() == hwnd:
+        return
+    kernel32 = ctypes.WinDLL("kernel32")
+    fg_thread = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+    me = kernel32.GetCurrentThreadId()
+    user32.AttachThreadInput(me, fg_thread, True)
+    try:
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+    finally:
+        user32.AttachThreadInput(me, fg_thread, False)
+
+
+def logs_dir() -> str:
+    return os.path.join(os.path.expanduser("~"), "Zomboid", "Logs")
+
+
+@dataclass
+class LaunchWatch:
+    timings: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_TIMINGS))
+    on_handoff: object = None  # callable(motivo) cuando el juego ya se puede enseñar
+    state: dict = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.hidden_hwnd: int | None = None
+        self._lock = threading.Lock()
+        self._force = False
+        self._t0 = time.time()
+        self._phase_t: dict[str, float] = {"boot": self._t0}
+        self.state = {"status": "starting", "phase": "boot", "percent": 0, "elapsed": 0, "expected": self.expected(),
+                      "error": None, "lines": 0}
+
+    def expected(self) -> int:
+        return int(sum(self.timings.get(k, DEFAULT_TIMINGS[k]) for k in DEFAULT_TIMINGS))
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            s = dict(self.state)
+        s["elapsed"] = int(time.time() - self._t0)
+        return s
+
+    def force_show(self) -> None:
+        self._force = True
+
+    def _set(self, **kw: object) -> None:
+        with self._lock:
+            self.state.update(kw)
+
+    def _percent(self, phase: str) -> int:
+        keys = [k for k, _p, _pct in PHASES]
+        i = keys.index(phase)
+        base = PHASES[i][2]
+        nxt = PHASES[i + 1][2] if i + 1 < len(PHASES) else 100
+        spent = time.time() - self._phase_t.get(phase, time.time())
+        exp = max(1.0, self.timings.get(phase, DEFAULT_TIMINGS.get(phase, 10)))
+        return int(base + (nxt - base) * min(0.95, spent / exp))
+
+    def measured(self) -> dict[str, float]:
+        """Duracion real de cada fase en esta ejecucion (para afinar la barra la proxima vez)."""
+        keys = [k for k, _p, _pct in PHASES]
+        seen = sorted(((t, k) for k, t in self._phase_t.items()), key=lambda x: x[0])
+        out: dict[str, float] = {}
+        for (t, k), (t2, _k2) in zip(seen, seen[1:]):
+            if k in DEFAULT_TIMINGS and keys.index(_k2) > keys.index(k):
+                out[k] = round(t2 - t, 1)
+        return out
+
+    def run(self) -> None:
+        pid = hwnd = None
+        log_fh = None
+        phase = "boot"
+        order = [k for k, _p, _pct in PHASES]
+        booting_at = None
+        last_alive = 0.0
+        while True:
+            now = time.time()
+            if now - self._t0 > TOTAL_TIMEOUT_S:
+                self._handoff("timeout")
+                return
+            if pid is None:
+                pid = _game_pid()
+                if pid is None and now - self._t0 > START_TIMEOUT_S:
+                    self._set(status="failed", error="no_start")
+                    return
+            elif now - last_alive > 2:
+                last_alive = now
+                if _game_pid() != pid:
+                    self._set(status="failed", error="closed")
+                    return
+            if pid and not hwnd:
+                hwnd = _window_of(pid)
+            # El juego carga oculto hasta el relevo (se vuelve a ocultar si el juego la muestra).
+            if hwnd and user32 and user32.IsWindowVisible(hwnd):
+                user32.ShowWindow(hwnd, 0)  # SW_HIDE
+                self.hidden_hwnd = hwnd
+            if pid and log_fh is None:
+                cands = [p for p in glob.glob(os.path.join(logs_dir(), "*DebugLog*.txt"))
+                         if os.path.getmtime(p) >= self._t0 - 2]
+                if cands:
+                    log_fh = open(max(cands, key=os.path.getmtime), encoding="utf-8", errors="replace")
+                    self._set(status="loading")
+            if log_fh:
+                for line in log_fh.readlines():
+                    with self._lock:
+                        self.state["lines"] += 1
+                    for key, rx, _pct in _RX:
+                        if order.index(key) > order.index(phase) and rx.search(line):
+                            phase = key
+                            self._phase_t[key] = time.time()
+                            if key == "booting":
+                                booting_at = time.time()
+            self._set(phase=phase, percent=self._percent(phase))
+            if phase == "connecting":
+                self._handoff("connecting", hwnd)
+                return
+            if self._force:
+                self._handoff("forced", hwnd)
+                return
+            if booting_at and now - booting_at > MENU_GRACE_S:
+                self._handoff("menu", hwnd)  # sin entrada directa: se enseña el menu
+                return
+            time.sleep(0.3)
+
+    def reveal(self, take_focus: bool) -> None:
+        """Vuelve a mostrar la ventana del juego. El foco solo se pasa si el jugador estaba mirando el launcher."""
+        hwnd = self.hidden_hwnd
+        if not (hwnd and user32):
+            return
+        user32.ShowWindow(hwnd, 5)  # SW_SHOW
+        self.hidden_hwnd = None
+        if take_focus:
+            focus(hwnd)
+
+    def _handoff(self, why: str, hwnd: int | None = None) -> None:
+        self._set(status="handoff", percent=100 if why == "connecting" else self.state["percent"], reason=why)
+        if callable(self.on_handoff):
+            self.on_handoff(why)

@@ -56,6 +56,7 @@ def validate(cfg: dict) -> None:
     need(all(isinstance(c, list) and all(ok_id(m) for m in c) for c in rules.get("chains", [])), "order_rules.chains")
     need(all(isinstance(p, list) and len(p) == 2 and all(ok_id(m) for m in p) for p in rules.get("after", [])),
          "order_rules.after")
+    need(isinstance(cfg.get("menu_mods", []), list) and all(ok_id(m) for m in cfg.get("menu_mods", [])), "menu_mods")
     for mid, v in cfg.get("approved_jars", {}).items():
         need(isinstance(v, dict) and all(re.fullmatch(r"[0-9a-f]{64}", h) for h in v.get("sha256", [])),
              f"approved_jars.{mid}")

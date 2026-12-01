@@ -185,9 +185,69 @@
   async function doPlay() {
     if (!S.data.has_account) { toast(t('acc.need'), 'bad'); navigate('account'); return; }
     const r = await call('play');
-    if (r && r.ok) toast('Spanish World…', 'ok');
+    if (r && r.ok && r.watch) launchScreen();
+    else if (r && r.ok) toast('Spanish World…', 'ok');
     else if (r && r.error === 'need_account') { toast(t('acc.need'), 'bad'); navigate('account'); }
     else toast((r && r.error) || t('err.generic'), 'bad');
+  }
+
+  /* ---------- pantalla de carga mientras el juego arranca detras ---------- */
+  const fmtTime = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  function launchScreen() {
+    const old = $('launch'); if (old) old.remove();
+    const N = 14;
+    const slides = Array.from({ length: N }, (_, i) => h('div', { class: 'ls__slide' + (i === 0 ? ' is-on' : '') }));
+    slides.forEach((s, i) => { s.style.backgroundImage = 'url("assets/carga_' + String(i + 1).padStart(2, '0') + '.jpg")'; });
+    const phase = h('h2', { class: 'ls__phase', text: t('ls.boot') });
+    const fill = h('div', { class: 'ls__fill' });
+    const pct = h('span', { class: 'ls__pct', text: '0%' });
+    const zcv = h('canvas', { class: 'ls__zombie', width: '120', height: '120', 'aria-hidden': 'true' });
+    const quip = h('p', { class: 'ls__quip' });
+    const time = h('span', { class: 'ls__time' });
+    const showBtn = h('button', { class: 'ls__show', type: 'button', text: t('ls.show'),
+      on: { click: () => call('launch_show_game') } });
+    const msg = h('div', { class: 'ls__msg', hidden: true });
+    const box = h('div', { id: 'launch', class: 'ls', role: 'status' },
+      slides, h('div', { class: 'ls__shade' }),
+      h('header', { class: 'ls__brand' },
+        h('img', { class: 'ls__coin', src: window.FX.reduced.matches ? 'assets/logo_moneda_estatica.png' : 'assets/logo_moneda.webp', alt: '' }),
+        h('img', { class: 'ls__marca', src: 'assets/marca.webp', alt: 'Spanish World' })),
+      h('div', { class: 'ls__bottom' },
+        phase,
+        h('div', { class: 'ls__barwrap' }, h('div', { class: 'ls__bar' }, fill), zcv, pct),
+        h('div', { class: 'ls__row' }, quip, time)),
+      showBtn, msg);
+    document.body.append(box);
+    new window.FX.Zombie(zcv);
+    const quips = t('ls.quips').split('|');
+    let qi = Math.floor(Math.random() * quips.length);
+    const nextQuip = () => { quip.classList.remove('is-in'); setTimeout(() => { quip.textContent = quips[qi++ % quips.length]; quip.classList.add('is-in'); }, 350); };
+    nextQuip();
+    let si = 0;
+    const timers = [setInterval(nextQuip, 5200), setInterval(() => {
+      slides[si].classList.remove('is-on'); si = (si + 1) % N; slides[si].classList.add('is-on');
+    }, 7000)];
+    const stop = () => timers.forEach(clearInterval);
+    const fail = (key) => {
+      stop(); showBtn.hidden = true;
+      msg.hidden = false;
+      msg.replaceChildren(h('p', { text: t(key) }), h('div', { class: 'ls__msgbtns' },
+        h('button', { class: 'ls__btn', type: 'button', text: t('ls.back'), on: { click: async () => { await call('launch_back'); box.remove(); await refresh(); render(); } } }),
+        h('button', { class: 'ls__btn ls__btn--ghost', type: 'button', text: t('ls.support'), on: { click: async () => { await call('launch_back'); box.remove(); navigate('support'); } } })));
+    };
+    let shown = 0;
+    (async function poll() {
+      const s = await call('get_launch');
+      if (!s || s.status === 'none') { stop(); box.remove(); return; }
+      shown = Math.max(shown, s.percent || 0);
+      fill.style.width = shown + '%'; pct.textContent = shown + '%';
+      zcv.style.left = 'calc(' + shown + '% - 60px)';
+      phase.textContent = t('ls.' + (s.status === 'handoff' ? 'go' : s.phase));
+      time.textContent = fmtTime(s.elapsed) + (s.expected ? ' · ' + t('ls.usual', { t: fmtTime(s.expected) }) : '');
+      if (s.status === 'failed') { fail(s.error === 'closed' ? 'ls.closed' : 'ls.nostart'); return; }
+      if (s.status === 'handoff') { stop(); return; }
+      setTimeout(poll, 500);
+    })();
   }
   function heroBand(d) {
     const [label, icon, fn] = ctaFor(d);

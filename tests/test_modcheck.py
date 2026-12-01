@@ -101,6 +101,18 @@ class ModCheckTest(unittest.TestCase):
         self.assertEqual(drop, ["NeckGoth", "MioPropio2"])
         self.assertEqual(modorder.merged(server, ["NeckGoth", "MioPropio"], drop), ["NeckBody", "Otro", "MioPropio"])
 
+    def test_menu_list_keeps_java_chain_extras_and_deps(self) -> None:
+        from swl import modorder
+
+        make_mod(self.root, "1", "JavaMod", "require=Lib\n")
+        make_mod(self.root, "2", "Lib")
+        make_mod(self.root, "3", "Pesado")
+        make_mod(self.root, "4", "Cuerpo")
+        infos = modcheck.scan([self.root])
+        cfg = {"menu_mods": ["Pantalla"], "approved_jars": {"JavaMod": {}}, "order_rules": {"chains": [["Cuerpo"]]}}
+        order = ["Lib", "Pesado", "JavaMod", "Pantalla", "Cuerpo"]
+        self.assertEqual(modorder.menu_list(order, cfg, infos), ["Lib", "JavaMod", "Pantalla", "Cuerpo"])
+
     def test_local_dir_wins_over_workshop(self) -> None:
         make_mod(self.root, "1", "A", "require=Viejo\n")
         local = os.path.join(self.root, "local")

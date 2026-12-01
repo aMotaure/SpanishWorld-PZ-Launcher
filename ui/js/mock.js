@@ -101,7 +101,26 @@
       if (!p && !st.account.has_password) return { ok: false, error: 'Escribe una contraseña.' };
       st.account = { username: u, remember: !!r, has_password: true }; return { ok: true };
     },
-    play: async () => (st.account.has_password ? { ok: true } : { ok: false, error: 'need_account' }),
+    play: async () => {
+      if (!st.account.has_password) return { ok: false, error: 'need_account' };
+      st.launch = { t0: Date.now(), forced: false };
+      return { ok: true, watch: true };
+    },
+    get_launch: async () => {
+      if (!st.launch) return { status: 'none' };
+      const speed = Number(q.get('lsspeed') || 4);
+      const e = (Date.now() - st.launch.t0) / 1000 * speed;
+      const P = [['boot', 0, 0], ['mods', 8, 4], ['scripts', 45, 24], ['clothing', 50, 27], ['lua', 55, 30], ['models', 98, 55], ['booting', 150, 84], ['connecting', 163, 96]];
+      let i = 0; while (i + 1 < P.length && e >= P[i + 1][1]) i++;
+      const nxt = P[i + 1] || [null, P[i][1] + 5, 100];
+      const pct = Math.round(P[i][2] + (nxt[2] - P[i][2]) * Math.min(0.95, (e - P[i][1]) / (nxt[1] - P[i][1])));
+      const base = { phase: P[i][0], percent: pct, elapsed: Math.round(e), expected: 164, lines: Math.round(e * 100) };
+      if (q.get('lsfail') === '1' && e > 60) return Object.assign(base, { status: 'failed', error: 'closed' });
+      if (st.launch.forced || P[i][0] === 'connecting') return Object.assign(base, { status: 'handoff', percent: 100 });
+      return Object.assign(base, { status: 'loading' });
+    },
+    launch_show_game: async () => { if (st.launch) st.launch.forced = true; return { ok: true }; },
+    launch_back: async () => { st.launch = null; return { ok: true }; },
     start_repair: async () => {
       st.repair = { running: true, items: [], summary: '' };
       (async () => {

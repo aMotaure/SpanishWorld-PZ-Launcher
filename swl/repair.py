@@ -172,11 +172,13 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
     mods = cfg.get("server_mods") or []
     if mods:
         order, cycle, infos = modorder.ordered(mods, cfg, libs)
-        drop = modorder.conflicting_extras(order, modorder.read_current(), infos)
-        if modorder.write(order, bk, drop=drop):
-            add("Orden de mods", "fixed", "Mods del servidor puestos en su orden (tus mods extra se conservan).")
+        menu, drop, _cycle, _infos = modorder.plan_menu(mods, cfg, libs)
+        bad = modorder.conflicting_extras(order, modorder.read_current(), infos)
+        if modorder.write(menu, bk, drop=drop):
+            add("Orden de mods", "fixed", "Mods del menú puestos en su orden (tus mods extra se conservan).")
         else:
             add("Orden de mods", "ok", "En el orden correcto.")
+        drop = bad
         if drop:
             add("Mods incompatibles", "fixed", "Desactivados porque chocan con mods del servidor: " + ", ".join(drop) + ".")
         if cycle:

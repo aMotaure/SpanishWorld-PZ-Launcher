@@ -56,6 +56,29 @@ def wipe_ticket_later(seconds: int = TICKET_TTL_S) -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
+def options_path() -> str:
+    return os.path.join(os.path.expanduser("~"), "Zomboid", "options.ini")
+
+
+def disable_focus_pause(backup) -> bool:  # type: ignore[no-untyped-def]
+    """Quita "Pausar cuando se pierda el foco": con ella el juego carga a la mitad de velocidad detras del
+    launcher y no pasa del menu. En multijugador no pausa nada. True si se ha cambiado."""
+    import re
+
+    from .backup import atomic_write
+
+    path = options_path()
+    if not os.path.isfile(path):
+        return False
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    if not re.search(r"(?m)^focusloss=true\s*$", text):
+        return False
+    backup.save(path)
+    atomic_write(path, re.sub(r"(?m)^focusloss=true(\s*)$", r"focusloss=false\1", text).encode("utf-8"))
+    return True
+
+
 def play(steam_path: str | None) -> None:
     """Abre Project Zomboid a traves de Steam (sin +connect)."""
     exe = os.path.join(steam_path, "steam.exe") if steam_path else None

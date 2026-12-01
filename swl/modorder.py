@@ -85,6 +85,38 @@ def ordered(server_mods: list[str], cfg: dict, libs: list[str]) -> tuple[list[st
     return order, cycle, infos
 
 
+def menu_list(order: list[str], cfg: dict, infos: dict) -> list[str]:
+    """Mods que van activos en el menu principal, en el orden del servidor.
+
+    Al conectar, el juego recarga SIEMPRE el Lua con la lista del servidor (ConnectToServerState.
+    receiveServerOptions -> Core.ResetLua, sin condicion): cargar los 300 mods en el menu es trabajo
+    doble. En el menu basta lo que solo se puede cargar al arrancar (mods Java de ZombieBuddy), la guia
+    de modelos HD, lo que pide `menu_mods` en la configuracion y sus dependencias. Medido el 01/12:
+    el arranque baja de 2:37 a 1:52.
+    """
+    want = set(cfg.get("menu_mods", [])) | set(cfg.get("approved_jars", {}))
+    for chain in (cfg.get("order_rules") or {}).get("chains", []):
+        want |= set(chain)
+    pending = list(want)
+    while pending:
+        mi = infos.get(pending.pop())
+        for r in (mi.require if mi else []):
+            if r not in want:
+                want.add(r)
+                pending.append(r)
+    return [m for m in normalize(order) if m in want]
+
+
+def plan_menu(server_mods: list[str], cfg: dict, libs: list[str], path: str | None = None
+              ) -> tuple[list[str], list[str], list[str], dict]:
+    """(lista del menu, extras incompatibles a quitar, mods en ciclo, infos) para escribir default.txt."""
+    order, cycle, infos = ordered(server_mods, cfg, libs)
+    menu = menu_list(order, cfg, infos) if cfg.get("menu_mods") else order
+    drop = conflicting_extras(order, read_current(path), infos)
+    drop += [m for m in order if m not in set(menu)]  # mods del servidor: se cargan al conectar
+    return menu, drop, cycle, infos
+
+
 def matches(server_mods: list[str], path: str | None = None) -> bool:
     current = read_current(path)
     return current == merged(server_mods, current)

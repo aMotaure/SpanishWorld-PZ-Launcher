@@ -123,12 +123,12 @@ def _modorder(ctx: Context, bk: BackupSession) -> None:
     if not mods:
         ctx.log.append("orden de mods: sin lista en la configuración, no se toca")
         return
-    order, cycle, infos = modorder.ordered(mods, ctx.cfg, ctx.libs)
-    drop = modorder.conflicting_extras(order, modorder.read_current(), infos)
-    changed = modorder.write(order, bk, drop=drop)
-    ctx.log.append(f"orden de mods: {len(order)} mods" + ("" if changed else " (ya estaba)")
+    menu, drop, cycle, infos = modorder.plan_menu(mods, ctx.cfg, ctx.libs)
+    bad = modorder.conflicting_extras(menu, modorder.read_current(), infos)
+    changed = modorder.write(menu, bk, drop=drop)
+    ctx.log.append(f"mods del menú: {len(menu)} (el resto los carga el juego al conectar)" + ("" if changed else " (ya estaba)")
                    + (f"; reglas contradictorias en {', '.join(cycle[:5])}" if cycle else "")
-                   + (f"; desactivados por incompatibles: {', '.join(drop)}" if drop else ""))
+                   + (f"; desactivados por incompatibles: {', '.join(bad)}" if bad else ""))
 
 
 def _account(ctx: Context) -> None:

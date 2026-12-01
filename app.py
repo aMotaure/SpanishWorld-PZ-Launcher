@@ -7,14 +7,15 @@ import os
 import re
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 
 import webview
 
 from swl.backup import BackupSession
-from swl import (__version__, account, collection, config, flow, i18n_out, launch, modorder, ram, repair,
-                 serverquery, steam, support, system_info, update, zombiebuddy)
+from swl import (__version__, account, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram,
+                 repair, serverquery, steam, support, system_info, update, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
 USERNAME_RE = re.compile(r"[A-Za-z0-9_.\- ]{1,32}")
@@ -62,6 +63,9 @@ class Api:
         self._cancel = False
         self._titles: dict[str, str] = {}
         self._update: update.Pending | None = None
+        self._watch: gamewatch.LaunchWatch | None = None
+        self._menu: tuple[list[str], list[str]] | None = None
+        self._fullscreen = False
         write_log(f"inicio v{__version__} config {self._cfg_origin}")
 
     def _update_thread(self) -> None:
@@ -89,6 +93,18 @@ class Api:
             self._sys = system_info.collect()
         return self._sys
 
+    def _menu_matches(self, libs: list[str]) -> bool:
+        """default.txt tiene la lista del menu (calculada una vez por sesion: lee todos los mod.info)."""
+        try:
+            if self._menu is None:
+                self._menu = modorder.plan_menu(self._cfg["server_mods"], self._cfg, libs)[:2]
+            menu, drop = self._menu
+            cur = modorder.read_current()
+            return cur == modorder.merged(menu, cur, drop)
+        except Exception:  # noqa: BLE001
+            write_log("menu: " + traceback.format_exc())
+            return False
+
     def get_state(self) -> dict:
         try:
             st = account.load_settings()
@@ -112,7 +128,7 @@ class Api:
             srv = self._cfg["server"]
             has_account = bool(st.get("username") and st.get("pwd_hash_dpapi"))
             mods_ok = bool(st.get("last_install_ok"))
-            order_ok = modorder.matches(self._cfg.get("server_mods") or []) if self._cfg.get("server_mods") else True
+            order_ok = self._menu_matches(libs) if self._cfg.get("server_mods") else True
             gpu = si.gpus[0] if si.gpus else None
             cores, threads = system_info.cpu_threads()
             disk_free = disk_total = None
@@ -313,6 +329,8 @@ class Api:
                                        bool(st.get("remember", True)))
             if modorder.ensure_mod(launch.AUTOLOGIN_MOD, BackupSession()):
                 write_log("play: activado " + launch.AUTOLOGIN_MOD + " en default.txt")
+            if launch.disable_focus_pause(BackupSession()):
+                write_log("play: desactivado 'Pausar cuando se pierda el foco'")
             launch.write_ticket(srv["name"], srv["host"], int(srv["port"]), st["username"], pwd_hash)
             launch.wipe_ticket_later()
             launch.play(steam.get_steam_path())
@@ -320,7 +338,76 @@ class Api:
             write_log("play: " + traceback.format_exc())
             return {"ok": False, "error": str(e)}
         write_log("play: lanzado")
+        self._start_watch(st)
+        return {"ok": True, "watch": True}
+
+    # ---------- pantalla de carga mientras arranca el juego ----------
+    def _start_watch(self, st: dict) -> None:
+        timings = dict(gamewatch.DEFAULT_TIMINGS)
+        timings.update({k: float(v) for k, v in (st.get("launch_timings") or {}).items() if k in timings})
+        self._watch = gamewatch.LaunchWatch(timings=timings, on_handoff=self._on_handoff)
+        threading.Thread(target=self._watch.run, daemon=True).start()
+        self._cover(True)
+
+    def _cover(self, on: bool) -> None:
+        """Launcher a pantalla completa mientras el juego carga oculto (sin "encima de todo": Alt+Tab libre)."""
+        if not self._window:
+            return
+        try:
+            if on != self._fullscreen:
+                self._window.toggle_fullscreen()
+                self._fullscreen = on
+        except Exception:  # noqa: BLE001
+            write_log("cover: " + traceback.format_exc())
+
+    def _on_handoff(self, why: str) -> None:
+        w = self._watch
+        write_log(f"carga: relevo al juego ({why}) a los {w.snapshot()['elapsed'] if w else '?'} s")
+        if w and why == "connecting":
+            st = account.load_settings()
+            old = st.get("launch_timings") or {}
+            new = {k: round((float(old.get(k, v)) + v) / 2, 1) for k, v in w.measured().items()}
+            st["launch_timings"] = {**old, **new}
+            account.save_settings(st)
+        if why != "connecting":
+            launch.wipe_ticket()
+        time.sleep(1.0)
+        if w:
+            w.reveal(take_focus=_launcher_in_front())
+        win = self._window
+        if not win:
+            return
+        try:
+            win.destroy()  # cierra el launcher y libera su memoria para el juego
+            write_log("relevo: launcher cerrado")
+        except Exception:  # noqa: BLE001
+            write_log("relevo destroy: " + traceback.format_exc())
+            try:
+                win.minimize()
+            except Exception:  # noqa: BLE001
+                pass
+        threading.Timer(8.0, lambda: os._exit(0)).start()  # por si la ventana no llega a cerrarse
+
+    def get_launch(self) -> dict:
+        return self._watch.snapshot() if self._watch else {"status": "none"}
+
+    def launch_show_game(self) -> dict:
+        if self._watch:
+            self._watch.force_show()
         return {"ok": True}
+
+    def launch_back(self) -> dict:
+        """Tras un fallo (el juego no arranca o se cierra): vuelve al launcher normal."""
+        if self._watch:
+            self._watch.reveal(take_focus=False)
+        self._watch = None
+        self._cover(False)
+        return {"ok": True}
+
+    def _reveal_game(self) -> None:
+        """Si el launcher se cierra a mitad de carga, el juego no puede quedarse oculto."""
+        if self._watch:
+            self._watch.reveal(take_focus=False)
 
     # ---------- reparar y soporte ----------
     def start_repair(self) -> dict:
@@ -423,6 +510,7 @@ class Api:
         return {"ok": True}
 
     def window_close(self) -> dict:
+        self._reveal_game()
         if self._window:
             self._window.destroy()
         return {"ok": True}
@@ -454,6 +542,16 @@ def _localize(obj: object) -> object:
     if isinstance(obj, list):
         return [_localize(x) for x in obj]
     return obj
+
+
+def _launcher_in_front() -> bool:
+    """True si la ventana activa es la del launcher (el jugador lo esta mirando)."""
+    import ctypes
+
+    u = ctypes.windll.user32
+    pid = ctypes.c_ulong()
+    u.GetWindowThreadProcessId(u.GetForegroundWindow(), ctypes.byref(pid))
+    return pid.value == os.getpid()
 
 
 def _english_wrapper(fn):  # type: ignore[no-untyped-def]
@@ -492,6 +590,7 @@ def main() -> None:
         width=1100, height=700, resizable=False, frameless=True, easy_drag=False,
         background_color="#07040F")
     api._window = window
+    window.events.closed += api._reveal_game  # cerrar el launcher (o Alt+F4) nunca deja el juego oculto
     if "--selftest" in sys.argv:
         def selftest() -> None:
             import json
