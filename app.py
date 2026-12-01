@@ -69,6 +69,7 @@ class Api:
 
         time.sleep(5)
         update.cleanup()  # el .old del proceso anterior ya ha terminado de cerrarse
+        write_log("interfaz " + ("ok" if os.path.isfile(resource("ui", "index.html")) else "NO ENCONTRADA"))
         try:
             p = update.check_and_download()
             if p:
@@ -425,6 +426,9 @@ class Api:
         if self._window:
             self._window.destroy()
         return {"ok": True}
+
+    def get_update(self) -> dict:
+        return {"ready": self._update is not None, "version": self._update.version if self._update else None}
 
     def apply_update(self) -> dict:
         if self._progress["running"] or self._repair["running"]:

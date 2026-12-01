@@ -3,7 +3,7 @@
 1. En segundo plano: mira el ultimo release; si su version es mayor, baja el .exe y su .sig.
 2. Solo se acepta si la firma Ed25519 del mantenedor cubre (version + sha256 del fichero).
    Sin firma valida no se instala nada (aunque alguien controle la cuenta de GitHub).
-3. Queda como <exe>.new + <exe>.new.sig. Se aplica al pulsar "Reiniciar" o al abrir el
+3. Queda en %LOCALAPPDATA%\\SpanishWorldLauncher\\update\\. Se aplica al pulsar "Actualizar ahora" o al abrir el
    launcher la proxima vez: el exe en marcha se renombra a .old (Windows lo permite) y el
    nuevo ocupa su sitio. El .old se borra en el siguiente arranque.
 Solo actua en el .exe compilado y si su carpeta admite escritura.
@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.parse
@@ -47,8 +48,23 @@ def current_exe() -> str | None:
     return os.path.abspath(sys.executable) if getattr(sys, "frozen", False) else None
 
 
+def _download_dir() -> str:
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "SpanishWorldLauncher", "update")
+
+
 def _paths(exe: str) -> tuple[str, str, str]:
-    return exe + ".new", exe + ".new.sig", exe + ".old"
+    """(.exe nuevo y su firma, en la carpeta interna del launcher; .old junto al exe para poder renombrar)."""
+    d = _download_dir()
+    return os.path.join(d, "SpanishWorldLauncher.exe.new"), os.path.join(d, "SpanishWorldLauncher.exe.new.sig"), exe + ".old"
+
+
+def clean_env() -> dict[str, str]:
+    """Entorno para abrir otra instancia del .exe: sin las variables del onefile en marcha. Si se heredan,
+    el nuevo usa la carpeta temporal del viejo, que se borra al cerrarse (interfaz en blanco con 404)."""
+    env = {k: v for k, v in os.environ.items() if not (k.startswith("_PYI_") or k.startswith("_MEIPASS"))}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
 
 
 def _get(url: str, limit: int) -> bytes:
@@ -104,6 +120,7 @@ def check_and_download(current: str = __version__) -> Pending | None:
     if not signed or parse_version(signed) != ver:
         return None
     new, new_sig, _ = _paths(exe)
+    os.makedirs(os.path.dirname(new), exist_ok=True)
     with open(new, "wb") as f:
         f.write(data)
     with open(new_sig, "w", encoding="ascii", newline="\n") as f:
@@ -145,12 +162,12 @@ def apply_and_restart(p: Pending) -> bool:
             os.remove(old)
         os.replace(exe, old)
         try:
-            os.replace(new, exe)
+            shutil.move(new, exe)  # puede estar en otro disco que el exe
         except OSError:
             os.replace(old, exe)
             raise
         os.remove(new_sig)
     except OSError:
         return False
-    subprocess.Popen([exe] + sys.argv[1:], close_fds=True, cwd=os.path.dirname(exe))
+    subprocess.Popen([exe] + sys.argv[1:], close_fds=True, cwd=os.path.dirname(exe), env=clean_env())
     return True

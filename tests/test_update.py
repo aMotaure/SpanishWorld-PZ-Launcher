@@ -36,16 +36,21 @@ class UpdateTest(unittest.TestCase):
             f.write(b"viejo")
         self.frozen = mock.patch.object(update, "current_exe", return_value=self.exe)
         self.frozen.start()
+        self.dl = mock.patch.object(update, "_download_dir", return_value=os.path.join(self.tmp.name, "upd"))
+        self.dl.start()
+        os.makedirs(os.path.join(self.tmp.name, "upd"))
 
     def tearDown(self) -> None:
+        self.dl.stop()
         self.frozen.stop()
         self.keys.stop()
         self.tmp.cleanup()
 
     def _put_pending(self, data: bytes, sig: str) -> None:
-        with open(self.exe + ".new", "wb") as f:
+        new, new_sig, _ = update._paths(self.exe)
+        with open(new, "wb") as f:
             f.write(data)
-        with open(self.exe + ".new.sig", "w", encoding="ascii") as f:
+        with open(new_sig, "w", encoding="ascii") as f:
             f.write(sig)
 
     def test_versions(self) -> None:
@@ -71,9 +76,12 @@ class UpdateTest(unittest.TestCase):
         self._put_pending(data, _sig_text(self.priv, data, "1.2.0"))
         p = update.pending("1.1.2")
         self.assertIsNotNone(p)
-        with mock.patch.object(update.subprocess, "Popen") as popen:
+        with mock.patch.dict(os.environ, {"_PYI_APPLICATION_HOME_DIR": "x", "_MEIPASS2": "y"}),                 mock.patch.object(update.subprocess, "Popen") as popen:
             self.assertTrue(update.apply_and_restart(p))
             popen.assert_called_once()
+            env = popen.call_args.kwargs["env"]
+            self.assertEqual(env.get("PYINSTALLER_RESET_ENVIRONMENT"), "1")
+            self.assertFalse(any(k.startswith("_PYI_") or k.startswith("_MEIPASS") for k in env))
         with open(self.exe, "rb") as f:
             self.assertEqual(f.read(), b"nuevo")
         self.assertTrue(os.path.exists(self.exe + ".old"))
@@ -84,7 +92,7 @@ class UpdateTest(unittest.TestCase):
         data = b"nuevo"
         self._put_pending(b"manipulado", _sig_text(self.priv, data, "1.2.0"))
         self.assertIsNone(update.pending("1.1.2"))
-        self.assertFalse(os.path.exists(self.exe + ".new"))
+        self.assertFalse(os.path.exists(update._paths(self.exe)[0]))
         self._put_pending(data, _sig_text(self.priv, data, "1.1.0"))
         self.assertIsNone(update.pending("1.1.2"))
 

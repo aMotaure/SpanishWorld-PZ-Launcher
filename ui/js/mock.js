@@ -21,8 +21,8 @@
   ];
   function state() {
     return {
-      version: '1.1.3', lang: st.lang, first_run: !st.lang,
-      update: { ready: q.get('update') === '1', version: q.get('update') === '1' ? '1.1.4' : null },
+      version: '1.1.4', lang: st.lang, first_run: !st.lang,
+      update: { ready: q.get('update') === '1', version: q.get('update') === '1' ? '1.1.5' : null },
       system: { cpu: 'AMD Ryzen 9 7950X3D', gpu: 'NVIDIA GeForce RTX 4070 Ti SUPER', vram_gb: 16,
         ram_gb: lowram ? 12 : 32, os: 'Windows 11 Pro (64 bits)', disk_free_gb: 312, disk_total_gb: 931,
         cpu_cores: 16, cpu_threads: 32 },
@@ -120,6 +120,7 @@
     open_url: async () => ({ ok: true }),
     choose_game_dir: async () => ({ path: null }),
     window_minimize: async () => ({ ok: true }),
+    get_update: async () => ({ ready: q.get('update') === '1', version: q.get('update') === '1' ? '1.1.5' : null }),
     apply_update: async () => ({ ok: true }),
     window_close: async () => ({ ok: true })
   };

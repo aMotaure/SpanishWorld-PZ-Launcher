@@ -541,6 +541,16 @@
     if (old) old.replaceWith(bar); else $('app').append(bar);
   }
 
+  /* la descarga va en segundo plano: se pregunta cada 5 s (hasta 3 min) para avisar en cuanto este lista */
+  function watchUpdate(left) {
+    if (left <= 0 || (S.data.update && S.data.update.ready)) return;
+    setTimeout(async () => {
+      const u = await call('get_update');
+      if (u && u.ready) { S.data.update = u; updateBanner(S.data); return; }
+      watchUpdate(left - 1);
+    }, 5000);
+  }
+
   /* estado del servidor: se refresca solo cada 30 s */
   function serverRefresh() {
     clearInterval(S.srvTimer);
@@ -606,6 +616,7 @@
     window.FX.matrix.start();
     if (!want) welcome();
     serverRefresh();
+    watchUpdate(36);
     if (want === 'repair') startRepair();
   }
   boot();
