@@ -724,10 +724,14 @@
     const bar = h('div', { id: 'crash', class: 'upd upd--' + level, role: 'status' },
       ico(chosen.kind === 'crash' ? 'headset' : level === 'critical' ? 'alert' : 'info', 'upd__ico'),
       h('span', { class: 'upd__text', text: [n.title, n.body].filter(Boolean).join(' · ') }),
+      chosen.kind === 'crash' ? h('button', { class: 'upd__btn', type: 'button', text: t('crash.support'), on: { click: async () => {
+        await call('dismiss_crash'); S.data.crash = null; bar.remove(); navigate('support');
+      } } }) : null,
       more > 0 ? h('button', { class: 'notice__count', type: 'button', title: t('srv.more'), text: '+' + more,
         on: { click: () => navigate('server') } }) : null,
-      h('button', { class: 'upd__x', type: 'button', 'aria-label': t('crash.close'), text: '×', on: { click: () => {
-        S.dismissedNotice = signature; bar.remove();
+      h('button', { class: 'upd__x', type: 'button', 'aria-label': t('crash.close'), text: '×', on: { click: async () => {
+        if (chosen.kind === 'crash') { await call('dismiss_crash'); S.data.crash = null; } else S.dismissedNotice = signature;
+        bar.remove();
       } } }));
     if (old) old.replaceWith(bar); else $('app').append(bar);
   }
