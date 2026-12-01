@@ -192,7 +192,6 @@
   }
 
   /* ---------- pantalla de carga mientras el juego arranca detras ---------- */
-  const fmtTime = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function launchScreen() {
     const old = $('launch'); if (old) old.remove();
     const N = 14;
@@ -203,7 +202,6 @@
     const pct = h('span', { class: 'ls__pct', text: '0%' });
     const zcv = h('canvas', { class: 'ls__zombie', width: '120', height: '120', 'aria-hidden': 'true' });
     const quip = h('p', { class: 'ls__quip' });
-    const time = h('span', { class: 'ls__time' });
     const showBtn = h('button', { class: 'ls__show', type: 'button', text: t('ls.show'),
       on: { click: () => call('launch_show_game') } });
     const msg = h('div', { class: 'ls__msg', hidden: true });
@@ -215,7 +213,7 @@
       h('div', { class: 'ls__bottom' },
         phase,
         h('div', { class: 'ls__barwrap' }, h('div', { class: 'ls__bar' }, fill), zcv, pct),
-        h('div', { class: 'ls__row' }, quip, time)),
+        h('div', { class: 'ls__row' }, quip)),
       showBtn, msg);
     document.body.append(box);
     new window.FX.Zombie(zcv);
@@ -243,7 +241,6 @@
       fill.style.width = shown + '%'; pct.textContent = shown + '%';
       zcv.style.left = 'calc(' + shown + '% - 60px)';
       phase.textContent = t('ls.' + (s.status === 'handoff' ? 'go' : s.phase));
-      time.textContent = fmtTime(s.elapsed) + (s.expected ? ' · ' + t('ls.usual', { t: fmtTime(s.expected) }) : '');
       if (s.status === 'failed') { fail(s.error === 'closed' ? 'ls.closed' : 'ls.nostart'); return; }
       if (s.status === 'handoff') { stop(); return; }
       setTimeout(poll, 500);
