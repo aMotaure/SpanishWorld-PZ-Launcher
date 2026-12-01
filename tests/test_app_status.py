@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests import _isolation  # noqa: F401
+
 import datetime as dt
 import os
 import sys
@@ -65,6 +67,11 @@ class PlayStatusTest(unittest.TestCase):
 
 
 class StatusRefreshTest(unittest.TestCase):
+    def test_log_is_inside_test_localappdata(self) -> None:
+        root = os.environ.get("SWL_TEST_LOCALAPPDATA")
+        self.assertTrue(root)
+        self.assertEqual(os.path.commonpath([app.log_path(), root]), root)
+
     def test_refresh_logs_only_when_failure_reason_changes(self) -> None:
         api = api_with_status(None)
         api._lock = mock.MagicMock()

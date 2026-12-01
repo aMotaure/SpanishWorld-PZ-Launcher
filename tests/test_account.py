@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests import _isolation  # noqa: F401
+
 import os
 import sqlite3
 import sys

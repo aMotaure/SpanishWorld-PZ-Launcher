@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests import _isolation  # noqa: F401
+
 import datetime as dt
 import base64
 import json

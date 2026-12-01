@@ -1,3 +1,5 @@
+from tests import _isolation  # noqa: F401
+
 import datetime
 import os
 import sys
