@@ -196,7 +196,8 @@ def fetch(cfg: dict) -> tuple[Status | None, str]:
     error: str | None = None
     for url in status_cfg.get("urls", []):
         try:
-            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Cache-Control": "no-cache"})
+            fresh = f"{url}{'&' if '?' in url else '?'}t={int(dt.datetime.now(UTC).timestamp()) // 60}"
+            request = urllib.request.Request(fresh, headers={"User-Agent": USER_AGENT, "Cache-Control": "no-cache"})
             with urllib.request.urlopen(request, timeout=4) as response:
                 raw = response.read(MAX_BYTES + 1)
             current = parse(raw, cfg)

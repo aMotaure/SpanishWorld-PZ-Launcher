@@ -357,7 +357,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .sup__after { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: auto; padding: 8px 10px; border-radius: 8px; background: var(--field); border: 1px solid rgba(124, 37, 195, .7); }
 
 /* ---------- SERVIDOR ---------- */
-.server { height: 100%; display: grid; grid-template-rows: 165px auto minmax(0, 1fr); gap: 10px; }
+.server { height: 100%; display: grid; grid-template-rows: 205px auto minmax(0, 1fr); gap: 10px; }
 .p-gallery { overflow: hidden; padding: 0; }
 .gallery { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; }
 .gallery__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; opacity: 0; transition: opacity 1.4s ease; }
@@ -365,7 +365,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 @keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.09) translate(-1%, -1.5%); } }
 .gallery__shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 5, 14, .85), rgba(5, 5, 14, .15) 42%, transparent 60%),
   linear-gradient(180deg, transparent 60%, rgba(5, 5, 14, .7)); }
-.gallery__marca { position: absolute; left: 22px; bottom: 18px; width: 250px; filter: drop-shadow(0 0 8px rgba(0, 0, 0, .8)); }
+.gallery__marca { position: absolute; left: 22px; bottom: 14px; width: 210px; filter: drop-shadow(0 0 8px rgba(0, 0, 0, .8)); }
 .gallery__info { position: absolute; left: 24px; top: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .gallery__info h2 { font: 700 26px "Outfit"; text-shadow: 0 2px 10px #000; }
 .gallery__info .srv { justify-content: flex-start; background: rgba(5, 5, 14, .7); border: 1px solid rgba(43, 241, 254, .45); border-radius: 999px; padding: 4px 12px; }
@@ -379,7 +379,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .lore p { font-size: 13px; color: #ddd7f6; margin-bottom: 9px; user-select: text; break-inside: avoid; }
 .lore p:first-of-type::first-letter { float: left; font: 700 38px/0.9 "Tektur"; color: var(--cyan); margin: 3px 7px 0 0; text-shadow: 0 0 12px var(--cyan); }
 .server-status { display: flex; flex-direction: column; gap: 7px; }
-.server-facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px 18px; }
+.server-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px 18px; }
 .server-facts span { display: flex; flex-direction: column; min-width: 0; }
 .server-facts b { color: var(--txt2); font-size: 11px; text-transform: uppercase; }
 .server-facts em { color: var(--txt); font: 600 12.5px "Outfit", sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
