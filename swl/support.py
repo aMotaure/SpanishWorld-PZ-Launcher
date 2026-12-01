@@ -9,6 +9,9 @@ import shutil
 import zipfile
 
 
+HS_ERR_WINDOW_S = 30 * 60
+
+
 def support_root() -> str:
     # Fuera de Documentos: OneDrive y el acceso controlado a carpetas de Defender dan WinError 2 alli.
     return os.path.join(os.path.expanduser("~"), "SpanishWorld Launcher", "Soporte")
@@ -32,7 +35,9 @@ def candidate_files(game_dir: str | None) -> dict[str, str]:
         found[os.path.basename(debug)] = debug
     hs_dirs = [zomboid] + ([game_dir] if game_dir else [])
     hs = _newest([p for d in hs_dirs for p in glob.glob(os.path.join(d, "hs_err_pid*.log"))])
-    if hs:
+    last_session = max((os.path.getmtime(p) for p in found.values()), default=None)
+    # Solo el informe de caida de la ultima partida: uno de dias atras confunde al revisar.
+    if hs and (last_session is None or abs(os.path.getmtime(hs) - last_session) <= HS_ERR_WINDOW_S):
         found[os.path.basename(hs)] = hs
     if game_dir:
         js = os.path.join(game_dir, "ProjectZomboid64.json")
@@ -51,14 +56,18 @@ def build_package(game_dir: str | None, report_text: str = "") -> tuple[str, lis
     os.makedirs(folder, exist_ok=True)
     copied: list[str] = []
     skipped: list[str] = []
+    dated: list[str] = []
     for name, src in candidate_files(game_dir).items():
         try:
             shutil.copy2(src, os.path.join(folder, name))
             copied.append(name)
+            dated.append(f"{name}: {datetime.datetime.fromtimestamp(os.path.getmtime(src)):%d/%m/%Y %H:%M}")
         except OSError as exc:
             skipped.append(f"{name}: {exc}")
+    header = [f"Paquete creado: {datetime.datetime.now():%d/%m/%Y %H:%M}", "Ficheros (última modificación):"] + dated
     if skipped:
-        report_text = (report_text + "\n\n" if report_text else "") + "No se pudieron copiar:\n" + "\n".join(skipped)
+        header += ["", "No se pudieron copiar:"] + skipped
+    report_text = "\n".join(header) + ("\n\n" + report_text if report_text else "")
     if report_text:
         with open(os.path.join(folder, "informe_launcher.txt"), "w", encoding="utf-8") as f:
             f.write(report_text)
