@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
   const S = { data: null, lang: 'es', view: 'home', progress: null, repair: null, support: null, ram: null,
-    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false };
+    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false, dismissedNotice: null };
 
   /* ---------- utilidades ---------- */
   function t(key, vars) {
@@ -216,13 +216,17 @@
     if (s.source === 'cache') return t('srvp.saved', { age: durationLabel(s.age_s || 0) });
     return t('srvp.direct');
   }
-  function noticeBanner(d, limit) {
+  function activeNotices(d) {
     const server = d.server || {};
     const notices = (server.notices || []).filter((n) => !n.until || new Date(n.until) > new Date());
     if (server.maintenance && server.maintenance.active) notices.unshift({
       id: 'maintenance', level: 'critical', title: t('notice.maintenance'),
       body: server.maintenance.message || t('notice.maintenanceText')
     });
+    return notices;
+  }
+  function noticeBanner(d, limit) {
+    const notices = activeNotices(d);
     if (!notices.length) return null;
     return h('div', { class: 'notices', role: 'status' }, notices.slice(0, limit || 5).map((n) =>
       h('div', { class: 'notice notice--' + n.level }, ico(n.level === 'critical' ? 'alert' : 'info'),
@@ -399,10 +403,8 @@
       item('headset', t('tools.support'), t('tools.supportSub'), 'support'));
   }
   function viewHome(d) {
-    const notices = noticeBanner(d, 1);
-    return h('div', { class: 'home' + (notices ? ' home--notice' : '') },
+    return h('div', { class: 'home' },
       h('div', { class: 'home__row1' }, pcPanel(d), panel('p-acc', 'user', t('acc.title'), t('acc.sub'), accountForm(d))),
-      notices,
       heroBand(d),
       h('div', { class: 'home__row3' }, advPanel(d), toolsPanel()));
   }
@@ -700,18 +702,32 @@
     ov.append(box); paint();
   }
 
-  /* la ultima partida se cerro de golpe: ofrecer soporte */
-  function crashBanner(d) {
+  function topBanner(d) {
     const old = $('crash');
-    if (!d.crash || S.view === 'support') { if (old) old.remove(); return; }
-    const bar = h('div', { id: 'crash', class: 'upd upd--warn', role: 'status' },
-      ico('headset', 'upd__ico'),
-      h('span', { text: t('crash.text') }),
-      h('button', { class: 'upd__btn', type: 'button', text: t('crash.support'), on: { click: async () => {
-        await call('dismiss_crash'); S.data.crash = null; bar.remove(); navigate('support');
-      } } }),
-      h('button', { class: 'upd__x', type: 'button', 'aria-label': t('crash.close'), text: '×', on: { click: async () => {
-        await call('dismiss_crash'); S.data.crash = null; bar.remove();
+    const priorities = { critical: 3, warn: 2, info: 0 };
+    const notices = activeNotices(d).map((notice, index) => ({ kind: 'notice', notice, index }));
+    const choices = notices.slice();
+    if (d.crash && S.view !== 'support') choices.push({ kind: 'crash', notice: {
+      id: 'crash', level: 'warn', title: '', body: t('crash.text')
+    }, index: notices.length });
+    choices.sort((a, b) => {
+      const score = (x) => x.notice.id === 'maintenance' ? 4 : x.kind === 'crash' ? 1 : (priorities[x.notice.level] || 0);
+      return score(b) - score(a) || a.index - b.index;
+    });
+    const chosen = choices[0];
+    if (!chosen) { if (old) old.remove(); return; }
+    const n = chosen.notice;
+    const signature = [n.id || '', n.title || '', n.body || ''].join('\n');
+    if (S.dismissedNotice === signature) { if (old) old.remove(); return; }
+    const more = notices.length - (chosen.kind === 'notice' ? 1 : 0);
+    const level = n.id === 'maintenance' || n.level === 'critical' ? 'critical' : n.level === 'warn' ? 'warn' : 'info';
+    const bar = h('div', { id: 'crash', class: 'upd upd--' + level, role: 'status' },
+      ico(chosen.kind === 'crash' ? 'headset' : level === 'critical' ? 'alert' : 'info', 'upd__ico'),
+      h('span', { class: 'upd__text', text: [n.title, n.body].filter(Boolean).join(' · ') }),
+      more > 0 ? h('button', { class: 'notice__count', type: 'button', title: t('srv.more'), text: '+' + more,
+        on: { click: () => navigate('server') } }) : null,
+      h('button', { class: 'upd__x', type: 'button', 'aria-label': t('crash.close'), text: '×', on: { click: () => {
+        S.dismissedNotice = signature; bar.remove();
       } } }));
     if (old) old.replaceWith(bar); else $('app').append(bar);
   }
@@ -760,7 +776,7 @@
     const d = S.data; if (!d) return;
     renderChrome();
     updateBanner(d);
-    if (!(d.update && d.update.ready)) crashBanner(d);
+    if (!(d.update && d.update.ready)) topBanner(d);
     const v = $('view');
     const views = { home: viewHome, install: viewInstall, account: viewAccount, repair: viewRepair, support: viewSupport, server: viewServer };
     v.replaceChildren(views[S.view](d));

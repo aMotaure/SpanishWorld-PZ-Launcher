@@ -59,5 +59,12 @@ assert.ok(app.includes("class: 'server-pending'"), 'falta el aviso destacado de 
 assert.ok(app.includes("class: 'server-source'"), 'falta el pie de procedencia de datos');
 assert.ok(/minutes > 90 \? t\('srv\.restartInLong'/.test(app), 'el chip no usa horas para reinicios lejanos');
 assert.ok(/maintenance\.active/.test(app) && app.includes("title: t('notice.maintenance')"),
-  'mantenimiento activo no genera una banda en Inicio');
+  'mantenimiento activo no genera un aviso');
+assert.ok(!app.includes('home--notice'), 'Inicio sigue creando una fila propia para los avisos');
+assert.ok(/function topBanner\(d\)/.test(app), 'falta el aviso superior unificado');
+assert.ok(/critical:\s*3,\s*warn:\s*2,\s*info:\s*0/.test(app), 'falta la prioridad de avisos');
+assert.ok(/S\.dismissedNotice\s*=\s*signature/.test(app), 'el aviso no se puede ocultar durante la sesion');
+assert.ok(/navigate\('server'\)/.test(app) && /notice__count/.test(app), 'el contador no lleva a Servidor');
+assert.ok(/if \(!\(d\.update && d\.update\.ready\)\) topBanner\(d\)/.test(app),
+  'el aviso superior no sustituye al aviso de cierre inesperado');
 console.log('contract.test.js: OK (' + calls.size + ' llamadas, ' + es.length + ' textos)');
