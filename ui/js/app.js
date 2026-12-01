@@ -184,7 +184,8 @@
   function restartLabel(value) {
     if (!value) return '';
     const minutes = Math.ceil((new Date(value).getTime() - Date.now()) / 60000);
-    return minutes > 0 ? t('srv.restartIn', { n: minutes }) : '';
+    if (minutes <= 0) return '';
+    return minutes > 90 ? t('srv.restartInLong', { duration: durationLabel(minutes * 60) }) : t('srv.restartIn', { n: minutes });
   }
   function dateLabel(value) {
     if (!value) return '—';
@@ -216,7 +217,12 @@
     return t('srvp.direct');
   }
   function noticeBanner(d, limit) {
-    const notices = ((d.server || {}).notices || []).filter((n) => !n.until || new Date(n.until) > new Date());
+    const server = d.server || {};
+    const notices = (server.notices || []).filter((n) => !n.until || new Date(n.until) > new Date());
+    if (server.maintenance && server.maintenance.active) notices.unshift({
+      id: 'maintenance', level: 'critical', title: t('notice.maintenance'),
+      body: server.maintenance.message || t('notice.maintenanceText')
+    });
     if (!notices.length) return null;
     return h('div', { class: 'notices', role: 'status' }, notices.slice(0, limit || 5).map((n) =>
       h('div', { class: 'notice notice--' + n.level }, ico(n.level === 'critical' ? 'alert' : 'info'),
@@ -395,8 +401,8 @@
   function viewHome(d) {
     const notices = noticeBanner(d, 1);
     return h('div', { class: 'home' + (notices ? ' home--notice' : '') },
-      notices,
       h('div', { class: 'home__row1' }, pcPanel(d), panel('p-acc', 'user', t('acc.title'), t('acc.sub'), accountForm(d))),
+      notices,
       heroBand(d),
       h('div', { class: 'home__row3' }, advPanel(d), toolsPanel()));
   }

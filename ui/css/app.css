@@ -83,7 +83,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 /* ---------- INICIO ---------- */
 .home { height: 100%; display: grid; grid-template-rows: 206px 142px 1fr; gap: 11px; }
-.home--notice { grid-template-rows: auto 186px 126px 1fr; }
+.home--notice { grid-template-rows: 186px auto 126px 1fr; }
 .home__row1, .home__row3 { display: grid; grid-template-columns: 1.42fr 1fr; gap: 12px; min-height: 0; }
 
 .pc { display: grid; grid-template-columns: 1fr 150px; gap: 12px; min-height: 0; }

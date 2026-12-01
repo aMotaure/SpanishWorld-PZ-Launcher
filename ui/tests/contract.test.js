@@ -57,4 +57,7 @@ for (const key of ['srvp.players', 'srvp.pending', 'srvp.live', 'srvp.saved', 's
 assert.ok(app.includes("class: 'server-state server-state--'"), 'el estado no tiene punto de color por estado');
 assert.ok(app.includes("class: 'server-pending'"), 'falta el aviso destacado de mods pendientes');
 assert.ok(app.includes("class: 'server-source'"), 'falta el pie de procedencia de datos');
+assert.ok(/minutes > 90 \? t\('srv\.restartInLong'/.test(app), 'el chip no usa horas para reinicios lejanos');
+assert.ok(/maintenance\.active/.test(app) && app.includes("title: t('notice.maintenance')"),
+  'mantenimiento activo no genera una banda en Inicio');
 console.log('contract.test.js: OK (' + calls.size + ' llamadas, ' + es.length + ' textos)');
