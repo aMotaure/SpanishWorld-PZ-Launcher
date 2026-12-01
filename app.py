@@ -15,7 +15,7 @@ import webview
 
 from swl.backup import BackupSession
 from swl import (__version__, account, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram,
-                 repair, serverquery, steam, support, system_info, update, zombiebuddy)
+                 repair, serverquery, serverstatus, steam, support, system_info, update, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
 MIN_COMMIT_GB = 18  # memoria comprometida libre que necesita el juego con toda la coleccion (medido 30/11-01/12)
@@ -55,6 +55,7 @@ class Api:
             st["config_seq"] = int(self._cfg["sequence"])
             account.save_settings(st)
         self._server_info: tuple[float, serverquery.ServerInfo | None] = (0.0, None)
+        self._server_rules: tuple[float, dict[str, str] | None] = (0.0, None)
         self._window: webview.Window | None = None
         self._lock = threading.Lock()
         self._sys: system_info.SystemInfo | None = None
@@ -68,7 +69,18 @@ class Api:
         self._menu: tuple[list[str], list[str]] | None = None
         self._healthy = False
         self._fullscreen = False
+        self._status: serverstatus.Status | None = None
+        self._status_source = "local"
         write_log(f"inicio v{__version__} config {self._cfg_origin}")
+        if "status" in self._cfg:
+            threading.Thread(target=self._status_thread, daemon=True).start()
+
+    def _status_thread(self) -> None:
+        while True:
+            status, source = serverstatus.fetch(self._cfg)
+            with self._lock:
+                self._status, self._status_source = status, source
+            time.sleep(60)
 
     def _update_thread(self) -> None:
         import time
@@ -181,11 +193,44 @@ class Api:
         expected = str(srv.get("steam_id") or "")
         genuine = (str(info.steam_id) == expected) if (info is not None and expected
                                                          and serverquery.persistent_id(info.steam_id)) else None
-        return {"name": srv["name"], "host": srv["host"], "port": srv["port"],
-                "online": None if info is None else True,
-                "players": None if info is None else info.players,
-                "max_players": None if info is None else info.max_players,
-                "verified": genuine}
+        result = {"name": srv["name"], "host": srv["host"], "port": srv["port"],
+                  "online": None if info is None else True,
+                  "players": None if info is None else info.players,
+                  "max_players": None if info is None else info.max_players,
+                  "verified": genuine}
+        status = self._status
+        if status is not None:
+            data = status.data
+            server = data["server"]
+            result.update({"online": server["state"] in ("up", "maintenance"),
+                           "players": server["players"], "max_players": server["max_players"],
+                           "state": server["state"], "since": server["since"],
+                           "next_restart_at": data["restart"]["next_at"],
+                           "maintenance": data["maintenance"], "notices": data["notices"],
+                           "game_version": server["game_version"], "mod_count": server["mod_count"],
+                           "pending": data["mods"]["pending"], "loaded_at": data["mods"]["loaded_at"],
+                           "source": self._status_source, "age_s": status.age_s})
+            return result
+        rules_at, rules = self._server_rules
+        if time.monotonic() - rules_at > 300:
+            rules = serverquery.rules(srv["host"], int(srv["port"]), timeout=1.5)
+            self._server_rules = (time.monotonic(), rules)
+        restart = serverstatus.next_restart(datetime.datetime.now(datetime.timezone.utc), [0, 6, 12, 18])
+        result.update({"state": "up" if info is not None else "down",
+                       "next_restart_at": restart.isoformat().replace("+00:00", "Z"),
+                       "maintenance": {"active": False, "until": None, "message": None}, "notices": [],
+                       "game_version": (rules or {}).get("version"),
+                       "mod_count": (int((rules or {})["mod_count"])
+                                     if str((rules or {}).get("mod_count", "")).isdigit() else None),
+                       "pending": [], "source": "local", "age_s": 0})
+        return result
+
+    def get_server(self) -> dict:
+        try:
+            return self._server_state(self._cfg["server"])
+        except Exception as exc:  # noqa: BLE001
+            write_log("get_server: " + traceback.format_exc())
+            return {"error": str(exc)}
 
     def set_language(self, lang: str) -> dict:
         st = account.load_settings()
@@ -314,11 +359,17 @@ class Api:
             return {"ok": False, "error": f"No se pudo guardar en el juego: {e}"}
         return {"ok": True}
 
-    def play(self, ignore_memory: bool = False) -> dict:
+    def play(self, ignore_memory: bool = False, ignore_status: bool = False) -> dict:
         free = system_info.commit_free_gb()
         if not ignore_memory and free is not None and free < MIN_COMMIT_GB:
             write_log(f"play: poca memoria libre ({free} GB de {MIN_COMMIT_GB}), se avisa")
             return {"ok": False, "error": "low_memory", "free_gb": free, "need_gb": MIN_COMMIT_GB}
+        if (not ignore_status and self._status is not None and
+                self._status.age_s <= int(self._cfg.get("status", {}).get("max_age_s", 0))):
+            blocked = serverstatus.precheck(self._status)
+            if blocked:
+                write_log(f"play: aviso de estado {blocked['error']}")
+                return {"ok": False, **blocked}
         st = account.load_settings()
         pwd_hash = account.get_pwd_hash(st)
         if not (st.get("username") and pwd_hash):
@@ -393,6 +444,36 @@ class Api:
         reacciona en 60 s, se reinicia Steam. Sin red no bloquea (el juego lo comprobara al conectar)."""
         from swl import freshness
 
+        status = self._status
+        if status is not None and status.age_s < 15 * 60:
+            items = status.data["mods"]["items"]
+            pending = set(status.data["mods"]["pending"])
+            targets = {item: items[item][0] for item in ids if item in items}
+            if targets:
+                t0 = time.time()
+                restarted = False
+                while True:
+                    have = freshness.installed_times(libs)
+                    ahead = [item for item, loaded in targets.items() if item in pending and item in have and
+                             have[item] > loaded]
+                    if ahead:
+                        w._set(next_restart_at=status.data["restart"]["next_at"])
+                        return "server_updating"
+                    late = [item for item, loaded in targets.items() if item in have and
+                            loaded - have[item] > freshness.TOLERANCE_S]
+                    w._set(phase="updating", mods_total=len(ids), mods_done=len(ids) - len(late))
+                    if not late:
+                        return None
+                    if not restarted and time.time() - t0 > 60:
+                        w._set(phase="restarting_steam")
+                        steam.restart_steam(steam_path)
+                        restarted = True
+                        t0 = time.time() - 61
+                    if w._force:
+                        return None
+                    if time.time() - t0 > 20 * 60:
+                        return "mods_timeout"
+                    time.sleep(3)
         try:
             real = freshness.workshop_updated(ids)
         except Exception as e:  # noqa: BLE001
@@ -429,6 +510,8 @@ class Api:
         timings = dict(gamewatch.DEFAULT_TIMINGS)
         timings.update({k: float(v) for k, v in (st.get("launch_timings") or {}).items() if k in timings})
         self._watch = gamewatch.LaunchWatch(timings=timings, on_handoff=self._on_handoff, pre_launch=self._pre_launch)
+        if self._status is not None:
+            self._watch._set(next_restart_at=self._status.data["restart"]["next_at"])
         threading.Thread(target=self._watch.run, daemon=True).start()
         self._cover(True)
 
@@ -724,10 +807,13 @@ def main() -> None:
                 write_log("selftest: " + traceback.format_exc())
             window.destroy()
 
-        threading.Thread(target=selftest, daemon=True).start()
-    webview.start(gui="edgechromium", debug="--debug" in sys.argv, private_mode=False,
-                  storage_path=os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
-                                            "SpanishWorldLauncher", "webview"))
+        window.events.loaded += lambda: threading.Thread(target=selftest, daemon=True).start()
+    storage = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
+                           "SpanishWorldLauncher", "webview")
+    if "--selftest" in sys.argv:
+        storage = os.path.join(os.environ.get("TEMP") or os.path.dirname(log_path()),
+                               f"SpanishWorldLauncher-selftest-{os.getpid()}")
+    webview.start(gui="edgechromium", debug="--debug" in sys.argv, private_mode=False, storage_path=storage)
 
 
 if __name__ == "__main__":

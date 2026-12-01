@@ -29,6 +29,10 @@ class WaitModsCheckTest(unittest.TestCase):
     def test_disconnected(self) -> None:
         self.assertEqual(self.w._wait_mods_check(log("LOGGED INTO : 6734 millisecond", "Disconnected,")), "disconnected")
 
+    def test_snapshot_keeps_next_restart(self) -> None:
+        self.w._set(next_restart_at="2026-12-01T12:00:00Z")
+        self.assertEqual(self.w.snapshot()["next_restart_at"], "2026-12-01T12:00:00Z")
+
     def test_steam_stuck(self) -> None:
         f = log("ConnectToServerState: WorkshopConfirm GetItemState()=Subscribed|Installed ID=1")
         with mock.patch.object(gamewatch, "STEAM_STUCK_S", 0.5):

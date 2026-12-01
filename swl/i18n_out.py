@@ -9,6 +9,10 @@ from __future__ import annotations
 import re
 
 _EXACT: dict[str, str] = {
+    "El servidor está en mantenimiento.": "The server is under maintenance.",
+    "El servidor se reiniciará pronto.": "The server will restart soon.",
+    "El servidor aún no ha cargado la versión nueva de los mods.":
+        "The server has not loaded the new mod version yet.",
     "Juego": "Game", "Juego cerrado": "Game closed", "Mods de la colección": "Collection mods",
     "ZombieBuddy": "ZombieBuddy", "Memoria RAM": "RAM", "Opciones de lanzamiento de Steam": "Steam launch options",
     "Aprobaciones de ZombieBuddy": "ZombieBuddy approvals", "Mods Java sin verificar": "Unverified Java mods",

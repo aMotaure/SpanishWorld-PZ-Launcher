@@ -118,7 +118,7 @@ class LaunchWatch:
         self._t0 = time.time()
         self._phase_t: dict[str, float] = {"boot": self._t0}
         self.state = {"status": "starting", "phase": "boot", "percent": 0, "elapsed": 0, "expected": self.expected(),
-                      "error": None, "lines": 0}
+                      "error": None, "lines": 0, "next_restart_at": None}
 
     def expected(self) -> int:
         return int(sum(self.timings.get(k, DEFAULT_TIMINGS[k]) for k in DEFAULT_TIMINGS))
