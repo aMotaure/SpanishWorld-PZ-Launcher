@@ -139,6 +139,18 @@ class SignedStatusTest(unittest.TestCase):
         with mock.patch.object(serverstatus, "cache_path", return_value=self.cache), \
                 mock.patch.object(serverstatus.urllib.request, "urlopen", side_effect=OSError("sin red")):
             self.assertEqual(serverstatus.fetch(self.cfg), (None, "local"))
+            self.assertEqual(serverstatus.fetch_error(), "sin red")
+
+    def test_success_clears_fetch_error(self) -> None:
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = self.envelope()
+        with mock.patch.object(serverstatus, "cache_path", return_value=self.cache), \
+                mock.patch.object(serverstatus.urllib.request, "urlopen", side_effect=OSError("sin red")):
+            serverstatus.fetch(self.cfg)
+        with mock.patch.object(serverstatus, "cache_path", return_value=self.cache), \
+                mock.patch.object(serverstatus.urllib.request, "urlopen", return_value=response):
+            serverstatus.fetch(self.cfg)
+        self.assertIsNone(serverstatus.fetch_error())
 
     def test_precheck(self) -> None:
         now = dt.datetime(2026, 12, 1, 10, 55, tzinfo=UTC)

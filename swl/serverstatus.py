@@ -14,6 +14,7 @@ from . import trust
 
 
 UTC = dt.timezone.utc
+_FETCH_ERROR: str | None = None
 MAX_BYTES = 256 * 1024
 STATUS_URL = "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Status/live/pz-status.json"
 USER_AGENT = "SpanishWorldLauncher"
@@ -185,11 +186,14 @@ def load_cache(cfg: dict, now: dt.datetime | None = None) -> Status | None:
 
 
 def fetch(cfg: dict) -> tuple[Status | None, str]:
+    global _FETCH_ERROR
     status_cfg = cfg.get("status")
     if not isinstance(status_cfg, dict):
+        _FETCH_ERROR = None
         return None, "local"
     cached = load_cache(cfg)
     floor = cached.seq if cached else 0
+    error: str | None = None
     for url in status_cfg.get("urls", []):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Cache-Control": "no-cache"})
@@ -197,12 +201,20 @@ def fetch(cfg: dict) -> tuple[Status | None, str]:
                 raw = response.read(MAX_BYTES + 1)
             current = parse(raw, cfg)
             if current.seq < floor:
+                error = f"secuencia antigua ({current.seq} < {floor})"
                 continue
             _save_cache(raw, current.received_at)
+            _FETCH_ERROR = None
             return current, "api"
-        except (OSError, ValueError, TypeError, KeyError, UnicodeError, json.JSONDecodeError):
+        except (OSError, ValueError, TypeError, KeyError, UnicodeError, json.JSONDecodeError) as exc:
+            error = str(exc) or type(exc).__name__
             continue
+    _FETCH_ERROR = error or "sin respuesta de las URL de estado"
     return (cached, "cache") if cached else (None, "local")
+
+
+def fetch_error() -> str | None:
+    return _FETCH_ERROR
 
 
 def precheck(status: Status | None, now: dt.datetime | None = None) -> dict | None:

@@ -69,18 +69,27 @@ class Api:
         self._menu: tuple[list[str], list[str]] | None = None
         self._healthy = False
         self._fullscreen = False
-        self._status: serverstatus.Status | None = None
-        self._status_source = "local"
+        self._status = serverstatus.load_cache(self._cfg) if "status" in self._cfg else None
+        self._status_source = "cache" if self._status is not None else "local"
+        self._status_failure: str | None = None
         write_log(f"inicio v{__version__} config {self._cfg_origin}")
         if "status" in self._cfg:
             threading.Thread(target=self._status_thread, daemon=True).start()
 
     def _status_thread(self) -> None:
         while True:
-            status, source = serverstatus.fetch(self._cfg)
-            with self._lock:
-                self._status, self._status_source = status, source
-            time.sleep(60)
+            self._refresh_status()
+            time.sleep(30)
+
+    def _refresh_status(self) -> None:
+        status, source = serverstatus.fetch(self._cfg)
+        reason = serverstatus.fetch_error()
+        with self._lock:
+            self._status, self._status_source = status, source
+        if reason != self._status_failure:
+            if reason:
+                write_log(f"estado: {reason}")
+            self._status_failure = reason
 
     def _update_thread(self) -> None:
         import time

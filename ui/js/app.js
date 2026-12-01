@@ -110,6 +110,7 @@
     S.view = view;
     clearInterval(S.galleryTimer);
     render();
+    if (view === 'server') refreshServerNow();
   }
 
   /* ---------- INICIO ---------- */
@@ -705,16 +706,18 @@
   }
 
   /* estado del servidor: se refresca solo cada 30 s */
+  async function refreshServerNow() {
+    if (document.hidden) return;
+    const server = await call('get_server');
+    if (!server || server.error) return;
+    S.data.server = server;
+    for (const el of document.querySelectorAll('.srv')) el.replaceWith(serverChip(S.data));
+    if (S.view === 'home' || S.view === 'server') render();
+  }
   function serverRefresh() {
     clearInterval(S.srvTimer);
-    S.srvTimer = setInterval(async () => {
-      if (document.hidden) return;
-      const server = await call('get_server');
-      if (!server || server.error) return;
-      S.data.server = server;
-      for (const el of document.querySelectorAll('.srv')) el.replaceWith(serverChip(S.data));
-      if (S.view === 'home' || S.view === 'server') render();
-    }, 30000);
+    refreshServerNow();
+    S.srvTimer = setInterval(refreshServerNow, 30000);
   }
 
   /* ---------- render ---------- */

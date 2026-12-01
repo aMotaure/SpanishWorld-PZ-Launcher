@@ -64,6 +64,21 @@ class PlayStatusTest(unittest.TestCase):
             self.assertTrue(api.play(ignore_status=True)["ok"])
 
 
+class StatusRefreshTest(unittest.TestCase):
+    def test_refresh_logs_only_when_failure_reason_changes(self) -> None:
+        api = api_with_status(None)
+        api._lock = mock.MagicMock()
+        api._status_failure = None
+        with mock.patch.object(serverstatus, "fetch", return_value=(None, "local")), \
+                mock.patch.object(serverstatus, "fetch_error", side_effect=["sin red", "sin red", "firma invalida"]), \
+                mock.patch.object(app, "write_log") as logging:
+            api._refresh_status()
+            api._refresh_status()
+            api._refresh_status()
+        self.assertEqual([call.args[0] for call in logging.call_args_list],
+                         ["estado: sin red", "estado: firma invalida"])
+
+
 class FreshnessStatusTest(unittest.TestCase):
     def test_client_ahead_of_loaded_server_is_blocked(self) -> None:
         data = payload()

@@ -34,6 +34,10 @@ const mock = js.find(([f]) => f === 'js/mock.js')[1];
 const calls = new Set([...app.matchAll(/call\('([a-z_]+)'/g)].map((m) => m[1]));
 for (const c of calls) assert.ok(new RegExp('(^|[^a-z_])' + c + ':', 'm').test(mock), 'el simulador no implementa ' + c);
 assert.ok(calls.has('get_server'), 'la interfaz no usa el endpoint ligero get_server');
+assert.ok(/async function refreshServerNow\(\)/.test(app), 'falta refresco inmediato del servidor');
+assert.ok(/view === 'server'\) refreshServerNow\(\)/.test(app), 'entrar en Servidor no refresca el estado');
+assert.ok(/refreshServerNow\(\);\s*S\.srvTimer = setInterval\(refreshServerNow, 30000\)/.test(app),
+  'el servidor no se consulta al arrancar y cada 30 s');
 assert.ok(!/\bfetch\s*\(/.test(app), 'la interfaz intenta acceder a red directamente');
 for (const code of ['maintenance', 'restart_soon', 'server_updating']) {
   assert.ok(app.includes("r.error === '" + code + "'"), 'falta el aviso de juego ' + code);
