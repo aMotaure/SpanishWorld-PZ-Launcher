@@ -149,7 +149,7 @@ class SignedStatusTest(unittest.TestCase):
         status.data["maintenance"]["active"] = False
         status.data["restart"]["next_at"] = "2026-12-01T12:00:00Z"
         status.data["mods"]["pending"] = ["3834741758"]
-        self.assertEqual(serverstatus.precheck(status, now)["error"], "server_updating")
+        self.assertIsNone(serverstatus.precheck(status, now))
 
 
 if __name__ == "__main__":

@@ -363,7 +363,7 @@
     "tiktok": "https://www.tiktok.com/@spanishworldserver"
   },
   "remote_config_url": "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Launcher/main/launcher_config.json",
-  "sequence": 6,
+  "sequence": 7,
   "approved_jars": {
     "VanillaCameraExpansion": {
       "workshop_id": "3817699144",
@@ -427,7 +427,7 @@
       ]
     }
   },
-  "signed_at": "2026-12-01T04:24:40Z",
+  "signed_at": "2026-12-01T13:15:34Z",
   "order_rules": {
     "chains": [
       [
@@ -469,5 +469,23 @@
     "SpanishWorldScreen",
     "ZomboidMobile",
     "ZomboidMobileCamera"
-  ]
+  ],
+  "status": {
+    "urls": [
+      "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Status/live/pz-status.json"
+    ],
+    "keys": [
+      "NOM6gYWkjUT+9dNW8vIO3tAUxDx+fT2+c5iGF7XynVs="
+    ],
+    "max_age_s": 28800,
+    "schedule": {
+      "tz": "Europe/Madrid",
+      "hours": [
+        0,
+        6,
+        12,
+        18
+      ]
+    }
+  }
 }

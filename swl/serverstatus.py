@@ -216,8 +216,4 @@ def precheck(status: Status | None, now: dt.datetime | None = None) -> dict | No
     seconds = (restart_at - now).total_seconds()
     if 0 <= seconds <= 15 * 60:
         return {"error": "restart_soon", "next_restart_at": status.data["restart"]["next_at"]}
-    pending = status.data["mods"]["pending"]
-    if pending:
-        return {"error": "server_updating", "pending": list(pending),
-                "next_restart_at": status.data["restart"]["next_at"]}
     return None

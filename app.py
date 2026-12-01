@@ -220,8 +220,8 @@ class Api:
                        "next_restart_at": restart.isoformat().replace("+00:00", "Z"),
                        "maintenance": {"active": False, "until": None, "message": None}, "notices": [],
                        "game_version": (rules or {}).get("version"),
-                       "mod_count": (int((rules or {})["mod_count"])
-                                     if str((rules or {}).get("mod_count", "")).isdigit() else None),
+                       "mod_count": (int((rules or {})["modCount"])
+                                     if str((rules or {}).get("modCount", "")).isdigit() else None),
                        "pending": [], "source": "local", "age_s": 0})
         return result
 
