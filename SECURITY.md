@@ -40,6 +40,13 @@ El riesgo principal es este: el launcher aprueba mods Java en ZombieBuddy, y un 
 
 ## Para el mantenedor
 
+### Modelo de claves
+
+- **Clave maestra:** firma la configuración del launcher y las actualizaciones del `.exe`. Su clave privada permanece cifrada con DPAPI en el PC del mantenedor y no se usa en el servidor. Autoriza, entre otras cosas, qué claves públicas de estado acepta el launcher.
+- **Clave de estado:** firma únicamente los datos efímeros del servidor (`pz-status.json`). Su clave privada vive en el servidor recolector y su clave pública se distribuye dentro de `launcher_config.json`, protegida por la firma de la clave maestra.
+
+Separarlas limita el daño: si se comprometiera la clave de estado, se podría falsificar temporalmente el panel del servidor, pero no cambiar la configuración, aprobar jars ni firmar una actualización del launcher. Para revocarla se elimina su clave pública de la configuración, se añade una nueva y se firma la siguiente secuencia con la clave maestra.
+
 - **La clave de firma:**
   - Se crea con `python tools/firma.py clave` y queda cifrada en `%APPDATA%\SpanishWorldLauncher-firma\`.
   - **Copia de seguridad:** `python tools/firma.py copia <USB>`, cifrada con frase. Si se pierde, habrá que publicar un `.exe` nuevo con otra clave pública.

@@ -124,6 +124,12 @@ Si el servidor que responde no fuera Spanish World, o tu PC tiene poca RAM, el l
 
 ---
 
+## Estado del servidor
+
+El launcher muestra si Spanish World está en línea, arrancando, reiniciando, caído o en mantenimiento. También enseña los jugadores conectados, la cuenta atrás hasta el próximo reinicio, el último arranque, la versión del juego, el número de mods y los avisos activos.
+
+Si hay una actualización de mods pendiente en el servidor, te dice cuándo se aplicará. Si vas a entrar justo antes de un reinicio o durante un mantenimiento, JUGAR te avisa y te deja decidir. Cuando el estado en directo no está disponible, usa temporalmente los últimos datos guardados o una consulta directa al servidor.
+
 ## Servidor
 La historia de Spanish World con las imágenes del servidor. **Arrastra la imagen** para recorrerla y **haz clic** para verla entera.
 
