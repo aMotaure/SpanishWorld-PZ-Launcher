@@ -182,3 +182,26 @@ def is_game_running() -> bool:
     except (OSError, subprocess.SubprocessError):
         return False
     return "projectzomboid64.exe" in out.lower()
+
+
+def restart_steam(steam_path: str | None) -> bool:
+    """Cierra y vuelve a abrir Steam: al arrancar vuelve a consultar el Workshop y descarga lo que falte
+    (con Steam abierto puede pasar horas sin enterarse de que un mod se ha actualizado; visto el 01/12/2026)."""
+    import subprocess
+    import time
+
+    exe = os.path.join(steam_path, "steam.exe") if steam_path else None
+    if not exe or not os.path.isfile(exe):
+        return False
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.Popen([exe, "-shutdown"], creationflags=flags)
+    for _ in range(60):
+        time.sleep(1)
+        if not is_steam_running():
+            break
+    subprocess.Popen([exe, "-silent"], creationflags=flags)
+    for _ in range(90):
+        time.sleep(1)
+        if is_steam_running():
+            return True
+    return False

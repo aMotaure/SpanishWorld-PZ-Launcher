@@ -372,9 +372,48 @@ class Api:
             if time.time() - t0 > 20 * 60:
                 return "mods_timeout"
             time.sleep(3)
+        error = self._wait_fresh(w, ids, libs, steam_path) if ids and not w._force else None
+        if error:
+            return error
         launch.play(steam_path)
         write_log("play: lanzado")
         return None
+
+    def _wait_fresh(self, w: gamewatch.LaunchWatch, ids: list[str], libs: list[str], steam_path: str | None) -> str | None:
+        """Versiones reales del Workshop frente a las instaladas: si Steam va retrasado, se le empuja y, si no
+        reacciona en 60 s, se reinicia Steam. Sin red no bloquea (el juego lo comprobara al conectar)."""
+        from swl import freshness
+
+        try:
+            real = freshness.workshop_updated(ids)
+        except Exception as e:  # noqa: BLE001
+            write_log(f"play: no se pudo consultar el Workshop ({e})")
+            return None
+        t0 = time.time()
+        restarted = False
+        while True:
+            have = freshness.installed_times(libs)
+            late = [i for i in ids if i in real and i in have and real[i] - have[i] > freshness.TOLERANCE_S]
+            w._set(phase="updating", mods_total=len(ids), mods_done=len(ids) - len(late))
+            if not late:
+                return None
+            if t0 and time.time() - t0 < 1:
+                write_log(f"play: {len(late)} mods con version nueva en el Workshop que Steam no ha descargado: {', '.join(late[:5])}")
+                try:
+                    os.startfile("steam://open/downloads")  # type: ignore[attr-defined]
+                except OSError:
+                    pass
+            if not restarted and time.time() - t0 > 60:
+                write_log("play: Steam no descarga la version nueva, se reinicia Steam")
+                w._set(phase="restarting_steam")
+                steam.restart_steam(steam_path)
+                restarted = True
+                t0 = time.time() - 61
+            if w._force:
+                return None
+            if time.time() - t0 > 20 * 60:
+                return "mods_timeout"
+            time.sleep(3)
 
     # ---------- pantalla de carga mientras arranca el juego ----------
     def _start_watch(self, st: dict) -> None:
@@ -440,17 +479,7 @@ class Api:
         if not exe or not os.path.isfile(exe):
             return {"ok": False, "error": "No encuentro Steam."}
         write_log("play: reiniciando Steam por mods sin responder")
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        subprocess.Popen([exe, "-shutdown"], creationflags=flags)
-        for _ in range(60):
-            time.sleep(1)
-            if not steam.is_steam_running():
-                break
-        subprocess.Popen([exe, "-silent"], creationflags=flags)
-        for _ in range(90):
-            time.sleep(1)
-            if steam.is_steam_running():
-                break
+        steam.restart_steam(steam_path)
         time.sleep(15)  # deja que Steam consulte el Workshop y ponga en cola lo que falte
         self._watch = None
         return self.play()
