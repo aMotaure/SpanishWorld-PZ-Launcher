@@ -527,6 +527,20 @@
     ov.append(box); paint();
   }
 
+  /* aviso de actualizacion descargada (el motor ya ha verificado la firma) */
+  function updateBanner(d) {
+    const old = $('upd');
+    if (!d.update || !d.update.ready) { if (old) old.remove(); return; }
+    const bar = h('div', { id: 'upd', class: 'upd', role: 'status' },
+      ico('download', 'upd__ico'),
+      h('span', { text: t('upd.ready', { v: d.update.version }) }),
+      h('button', { class: 'upd__btn', type: 'button', text: t('upd.btn'), on: { click: async () => {
+        const r = await call('apply_update');
+        if (!r || !r.ok) toast(r && r.error === 'busy' ? t('upd.busy') : t('err.generic'), 'bad');
+      } } }));
+    if (old) old.replaceWith(bar); else $('app').append(bar);
+  }
+
   /* estado del servidor: se refresca solo cada 30 s */
   function serverRefresh() {
     clearInterval(S.srvTimer);
@@ -536,6 +550,7 @@
       if (!d || d.error) return;
       S.data = d;
       for (const el of document.querySelectorAll('.srv')) el.replaceWith(serverChip(d));
+      updateBanner(d);
     }, 30000);
   }
 
@@ -543,6 +558,7 @@
   function render() {
     const d = S.data; if (!d) return;
     renderChrome();
+    updateBanner(d);
     const v = $('view');
     const views = { home: viewHome, install: viewInstall, account: viewAccount, repair: viewRepair, support: viewSupport, server: viewServer };
     v.replaceChildren(views[S.view](d));

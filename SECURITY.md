@@ -28,6 +28,7 @@ El riesgo principal es este: el launcher aprueba mods Java en ZombieBuddy, y un 
 | Un nombre de mod del Workshop con código (XSS) que use las funciones del launcher | La interfaz escapa todo texto externo (`esc()`, nada de `innerHTML` con datos). Tiene una **CSP estricta**: sin scripts externos ni inline, `connect-src 'none'`. El backend vuelve a sanear los textos. Las pruebas automáticas fallan si se cuela un `innerHTML` sin escapar. |
 | La interfaz (o un XSS) pide abrir URLs o carpetas arbitrarias, o instalar en otra carpeta | `open_url` solo acepta las URLs **exactas** de la configuración firmada. `open_folder` solo abre la carpeta de soporte. La ruta del juego NO se acepta desde la interfaz: o se detecta en Steam, o la eliges en el diálogo nativo de Windows. |
 | Dependencias o acciones de compilación comprometidas (cadena de suministro) | Las dependencias de Python van **fijadas por versión y hash** (`pip --require-hashes`) y las acciones de GitHub, **por SHA de commit**. El `.exe` se compila en GitHub Actions con certificación de procedencia. |
+| Alguien con acceso a GitHub publica un `.exe` falso para que los launchers se actualicen a él | El launcher solo instala una versión nueva si trae `SpanishWorldLauncher.exe.sig`: una **firma Ed25519 del mantenedor** sobre la versión y el SHA-256 exacto del fichero, con un dominio distinto al de la configuración. Sin esa firma, o si la versión no es mayor que la actual, no se instala nada. Solo descarga de `api.github.com` y de los servidores de descargas de GitHub. |
 | Cambios que rompen el juego | Antes de tocar cualquier fichero se hace una copia en `%LOCALAPPDATA%\SpanishWorldLauncher\backups\`. Si un paso falla, se restaura todo. |
 
 ## Qué NO puede proteger (y por qué)
@@ -48,6 +49,10 @@ El riesgo principal es este: el launcher aprueba mods Java en ZombieBuddy, y un 
   2. Ejecuta `python tools/firma.py jars` y revisa los NUEVO/CAMBIA.
   3. Ejecuta `python tools/firma.py firmar`.
   4. Sube `launcher_config.json` y `launcher_config.json.sig`.
+- **Publicar una versión nueva del launcher (actualización automática):**
+  1. Sube la versión en `swl/__init__.py`, haz commit y crea la etiqueta `vX.Y.Z`. GitHub Actions compila el `.exe`.
+  2. Cuando termine, ejecuta `python tools/firma.py exe vX.Y.Z`: baja el `.exe`, comprueba que lo compiló GitHub Actions, lo firma y sube `SpanishWorldLauncher.exe.sig`.
+  3. Desde ese momento, cada launcher que se abra lo descarga, comprueba la firma y avisa con «Actualizar ahora»; si no se pulsa, se aplica la próxima vez que se abra.
 - **Recomendado en GitHub:**
   - 2FA en la cuenta;
   - protección de la rama `main` (sin push forzado, con revisión);

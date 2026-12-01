@@ -58,6 +58,8 @@ window.I18N = {
     'srvp.title': 'Spanish World', 'srvp.sub': 'El servidor, su historia y su gente', 'srvp.hint': 'Arrastra para mover · clic para verla entera', 'srvp.close': 'Clic o Esc para cerrar',
     'lore.title': 'Sobrevivir fue solo el principio',
     'welcome.title': 'Bienvenido a Spanish World', 'welcome.sub': 'Elige tu idioma y entra. Nosotros preparamos todo; tú solo sobrevive.', 'welcome.enter': 'ENTRAR', 'welcome.back': 'Nosotros preparamos todo; tú solo sobrevive.',
+    'upd.ready': 'Nueva versión {v} descargada y verificada.', 'upd.btn': 'Actualizar ahora',
+    'upd.busy': 'Espera a que termine la instalación o la reparación.',
     'err.generic': 'Algo ha fallado. Prueba otra vez o usa Archivos para soporte.'
   },
   en: {
@@ -117,6 +119,8 @@ window.I18N = {
     'srvp.title': 'Spanish World', 'srvp.sub': 'The server, its story and its people', 'srvp.hint': 'Drag to move · click to see it whole', 'srvp.close': 'Click or Esc to close',
     'lore.title': 'Surviving was only the beginning',
     'welcome.title': 'Welcome to Spanish World', 'welcome.sub': 'Choose your language and come in. We set everything up; you just survive.', 'welcome.enter': 'ENTER', 'welcome.back': 'We set everything up; you just survive.',
+    'upd.ready': 'New version {v} downloaded and verified.', 'upd.btn': 'Update now',
+    'upd.busy': 'Wait for the installation or repair to finish.',
     'err.generic': 'Something went wrong. Try again or use Support files.'
   }
 };

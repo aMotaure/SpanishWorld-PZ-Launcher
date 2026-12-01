@@ -14,7 +14,7 @@ import webview
 
 from swl.backup import BackupSession
 from swl import (__version__, account, collection, config, flow, i18n_out, launch, modorder, ram, repair,
-                 serverquery, steam, support, system_info, zombiebuddy)
+                 serverquery, steam, support, system_info, update, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
 USERNAME_RE = re.compile(r"[A-Za-z0-9_.\- ]{1,32}")
@@ -61,7 +61,21 @@ class Api:
         self._confirmed = False
         self._cancel = False
         self._titles: dict[str, str] = {}
+        self._update: update.Pending | None = None
         write_log(f"inicio v{__version__} config {self._cfg_origin}")
+
+    def _update_thread(self) -> None:
+        import time
+
+        time.sleep(5)
+        update.cleanup()  # el .old del proceso anterior ya ha terminado de cerrarse
+        try:
+            p = update.check_and_download()
+            if p:
+                self._update = p
+                write_log(f"actualizacion {p.version} descargada y verificada")
+        except Exception as exc:  # noqa: BLE001
+            write_log(f"actualizacion: no se pudo comprobar ({exc})")
 
     # ---------- estado ----------
     def _empty_progress(self) -> dict:
@@ -110,6 +124,8 @@ class Api:
                 pass
             return {
                 "version": __version__, "lang": st.get("lang"), "first_run": not st.get("lang"),
+                "update": {"ready": self._update is not None,
+                           "version": self._update.version if self._update else None},
                 "system": {"cpu": si.cpu, "gpu": gpu.name if gpu else "?", "vram_gb": gpu.vram_gb if gpu else None,
                            "ram_gb": si.ram_gb, "os": si.os,
                            "disk_free_gb": disk_free, "disk_total_gb": disk_total,
@@ -410,6 +426,17 @@ class Api:
             self._window.destroy()
         return {"ok": True}
 
+    def apply_update(self) -> dict:
+        if self._progress["running"] or self._repair["running"]:
+            return {"ok": False, "error": "busy"}
+        p = update.pending()
+        if not p or not update.apply_and_restart(p):
+            return {"ok": False, "error": "failed"}
+        write_log(f"actualizando a {p.version}")
+        if self._window:
+            self._window.destroy()
+        return {"ok": True}
+
 
 _TEXT_KEYS = {"error", "warning", "detail", "summary", "check"}
 
@@ -444,7 +471,18 @@ for _name in ("start_install", "get_progress", "save_account", "play", "get_repa
 
 def main() -> None:
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True  # los botones de la barra no arrastran
+    if "--selftest" not in sys.argv:
+        update.cleanup()
+        try:
+            p = update.pending()
+            if p and update.apply_and_restart(p):
+                write_log(f"actualizado a {p.version} al arrancar")
+                return
+        except Exception:  # noqa: BLE001
+            write_log("actualizacion al arrancar: " + traceback.format_exc())
     api = Api()
+    if "--selftest" not in sys.argv:
+        threading.Thread(target=api._update_thread, daemon=True).start()
     window = webview.create_window(
         APP_TITLE, url=resource("ui", "index.html"), js_api=api,
         width=1100, height=700, resizable=False, frameless=True, easy_drag=False,

@@ -8,6 +8,9 @@
                                        descargados en este PC (revisalos antes de firmar).
   python tools/firma.py firmar         sube "sequence", fecha y firma -> launcher_config.json.sig
   python tools/firma.py comprobar      verifica la firma actual con la clave publica del .exe
+  python tools/firma.py exe vX.Y.Z     tras publicar un release: baja el .exe, comprueba que lo compilo
+                                       GitHub Actions, lo firma y sube SpanishWorldLauncher.exe.sig
+                                       (sin ese .sig los launchers NO se actualizan)
 
 La clave privada NUNCA se copia al repositorio, a GitHub ni a ningun chat.
 """
@@ -133,6 +136,44 @@ def cmd_firmar() -> None:
     print(f"Firmada la secuencia {cfg['sequence']}. Sube launcher_config.json y launcher_config.json.sig.")
 
 
+GH = r"C:\Program Files\GitHub CLI\gh.exe"
+REPO = "aMotaure/SpanishWorld-PZ-Launcher"
+
+
+def sign_exe_file(exe_path: str, version: str) -> str:
+    """Texto del .sig de un exe: 'version\\nfirma'. La firma cubre version + sha256 del fichero."""
+    import hashlib
+
+    priv = _private_key()
+    if _public_b64(priv) not in trust.PUBLIC_KEYS:
+        sys.exit("La clave publica de swl/trust.py no es la de esta clave privada.")
+    with open(exe_path, "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()
+    sig = base64.b64encode(priv.sign(trust.EXE_DOMAIN + trust.exe_message(version, digest))).decode("ascii")
+    return f"{version}\n{sig}\n"
+
+
+def cmd_exe(tag: str) -> None:
+    """Baja el exe del release TAG, comprueba que lo compilo GitHub Actions, lo firma y sube el .sig."""
+    import re
+    import subprocess
+    import tempfile
+
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+        sys.exit("uso: firma.py exe vX.Y.Z")
+    gh = GH if os.path.isfile(GH) else "gh"
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([gh, "release", "download", tag, "--repo", REPO, "-p", "SpanishWorldLauncher.exe", "-D", tmp],
+                       check=True)
+        exe = os.path.join(tmp, "SpanishWorldLauncher.exe")
+        subprocess.run([gh, "attestation", "verify", exe, "--repo", REPO], check=True)
+        sig_path = os.path.join(tmp, "SpanishWorldLauncher.exe.sig")
+        with open(sig_path, "w", encoding="ascii", newline="\n") as f:
+            f.write(sign_exe_file(exe, tag[1:]))
+        subprocess.run([gh, "release", "upload", tag, sig_path, "--repo", REPO, "--clobber"], check=True)
+    print(f"Firmado y subido SpanishWorldLauncher.exe.sig de {tag}. Los launchers se actualizaran al abrirse.")
+
+
 def cmd_comprobar() -> None:
     with open(CFG, "rb") as f:
         data = f.read()
@@ -144,9 +185,13 @@ def cmd_comprobar() -> None:
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if not a or a[0] not in {"clave", "copia", "jars", "firmar", "comprobar"}:
+    if not a or a[0] not in {"clave", "copia", "jars", "firmar", "comprobar", "exe"}:
         sys.exit(__doc__)
-    if a[0] == "copia":
+    if a[0] == "exe":
+        if len(a) < 2:
+            sys.exit("uso: firma.py exe vX.Y.Z")
+        cmd_exe(a[1])
+    elif a[0] == "copia":
         if len(a) < 2:
             sys.exit("uso: firma.py copia RUTA")
         cmd_copia(a[1])

@@ -22,7 +22,19 @@ PUBLIC_KEYS: tuple[str, ...] = (
 )
 
 
-def verify(data: bytes, signature_b64: str) -> bool:
+EXE_DOMAIN = b"SpanishWorldLauncher/exe/v1\n"
+
+
+def exe_message(version: str, sha256_hex: str) -> bytes:
+    """Lo que se firma de cada .exe publicado: version (anti-downgrade) + hash del fichero."""
+    return f"{version}\n{sha256_hex.lower()}\n".encode("ascii")
+
+
+def verify_exe(version: str, sha256_hex: str, signature_b64: str) -> bool:
+    return verify(exe_message(version, sha256_hex), signature_b64, EXE_DOMAIN)
+
+
+def verify(data: bytes, signature_b64: str, domain: bytes = SIGNATURE_DOMAIN) -> bool:
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
@@ -34,7 +46,7 @@ def verify(data: bytes, signature_b64: str) -> bool:
         return False
     for key in PUBLIC_KEYS:
         try:
-            Ed25519PublicKey.from_public_bytes(base64.b64decode(key)).verify(sig, SIGNATURE_DOMAIN + data)
+            Ed25519PublicKey.from_public_bytes(base64.b64decode(key)).verify(sig, domain + data)
             return True
         except (InvalidSignature, ValueError):
             continue
