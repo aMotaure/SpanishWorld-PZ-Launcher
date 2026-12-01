@@ -33,10 +33,18 @@ const app = js.find(([f]) => f === 'js/app.js')[1];
 const mock = js.find(([f]) => f === 'js/mock.js')[1];
 const calls = new Set([...app.matchAll(/call\('([a-z_]+)'/g)].map((m) => m[1]));
 for (const c of calls) assert.ok(new RegExp('(^|[^a-z_])' + c + ':', 'm').test(mock), 'el simulador no implementa ' + c);
+assert.ok(calls.has('get_server'), 'la interfaz no usa el endpoint ligero get_server');
+assert.ok(!/\bfetch\s*\(/.test(app), 'la interfaz intenta acceder a red directamente');
+for (const code of ['maintenance', 'restart_soon', 'server_updating']) {
+  assert.ok(app.includes("r.error === '" + code + "'"), 'falta el aviso de juego ' + code);
+}
 // 5. paridad de idiomas
 global.window = {};
 eval(read('js/i18n.js')); // fichero propio de textos, solo en la prueba
 const es = Object.keys(window.I18N.es).sort(); const en = Object.keys(window.I18N.en).sort();
 assert.deepStrictEqual(es, en, 'ES y EN no tienen las mismas claves');
 assert.strictEqual(window.LORE.es.length, window.LORE.en.length, 'lore ES/EN distinto');
+for (const key of ['srv.restartIn', 'srvp.status', 'st.maintenance', 'play.enterAnyway', 'play.wait']) {
+  assert.ok(es.includes(key), 'falta texto ' + key);
+}
 console.log('contract.test.js: OK (' + calls.size + ' llamadas, ' + es.length + ' textos)');

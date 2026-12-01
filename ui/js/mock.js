@@ -37,7 +37,11 @@
       ready_to_play: ready || (st.progress && st.progress.ok === true),
       install_running: !!(st.progress && st.progress.running),
       server: { name: 'Spanish World', host: 'spanishworld.ddns.net', port: 16261, online: true, players: 14,
-        max_players: 60, verified: q.get('verified') === '0' ? false : true },
+        max_players: 60, verified: q.get('verified') === '0' ? false : true, state: 'up',
+        next_restart_at: new Date(Date.now() + 42 * 60000).toISOString(), maintenance: { active: false },
+        notices: [{ id: 'mock-1', level: 'info', title: 'Próximo evento', body: 'Consulta Discord para los detalles.', link: 'discord' }],
+        game_version: '42.22', mod_count: 313, loaded_at: new Date(Date.now() - 3 * 3600000).toISOString(),
+        pending: [], source: 'api', age_s: 30 },
       links: { discord: 'https://discord.gg/XVmdp2uetP', youtube: 'https://www.youtube.com/@SpanishWorld2026',
         instagram: 'https://www.instagram.com/spanishworldw/', tiktok: 'https://www.tiktok.com/@spanishworldserver' }
     };
@@ -90,6 +94,7 @@
   ];
   const api = {
     get_state: async () => { await wait(120); return state(); },
+    get_server: async () => { await wait(60); return state().server; },
     set_language: async (l) => { st.lang = l === 'en' ? 'en' : 'es'; return { ok: true }; },
     start_install: async () => { st.confirmed = false; st.progress = newProgress(); runInstall(); return { ok: true }; },
     get_progress: async () => JSON.parse(JSON.stringify(st.progress || newProgress())),

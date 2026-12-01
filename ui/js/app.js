@@ -172,10 +172,32 @@
     const s = d.server || {};
     if (s.verified === false) return h('div', { class: 'srv srv--fake' }, ico('alert'), h('span', { text: t('srv.fake') }));
     const online = s.online === true;
+    const known = typeof s.state === 'string';
+    const restart = restartLabel(s.next_restart_at);
     return h('div', { class: 'srv' },
       h('span', { class: 'srv__dot' + (online ? ' is-on' : '') }),
-      h('span', { class: 'srv__txt', text: online ? t('srv.online') + (s.players !== null && s.players !== undefined ? ' · ' + t('srv.players', { p: s.players, m: s.max_players }) : '') : t('srv.offline') }),
+      h('span', { class: 'srv__txt', text: known ? t('st.' + s.state) + (s.players !== null && s.players !== undefined ? ' · ' + t('srv.players', { p: s.players, m: s.max_players }) : '') : online ? t('srv.online') : t('srv.offline') }),
+      restart ? h('span', { class: 'srv__restart', text: restart }) : null,
       s.verified === true ? h('span', { class: 'srv__ver' }, ico('shield'), h('span', { text: t('srv.verified') })) : null);
+  }
+  function restartLabel(value) {
+    if (!value) return '';
+    const minutes = Math.ceil((new Date(value).getTime() - Date.now()) / 60000);
+    return minutes > 0 ? t('srv.restartIn', { n: minutes }) : '';
+  }
+  function dateLabel(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(S.lang === 'en' ? 'en-GB' : 'es-ES');
+  }
+  function noticeBanner(d, limit) {
+    const notices = ((d.server || {}).notices || []).filter((n) => !n.until || new Date(n.until) > new Date());
+    if (!notices.length) return null;
+    return h('div', { class: 'notices', role: 'status' }, notices.slice(0, limit || 5).map((n) =>
+      h('div', { class: 'notice notice--' + n.level }, ico(n.level === 'critical' ? 'alert' : 'info'),
+        h('span', { class: 'notice__text' }, h('b', { text: n.title }), h('span', { text: n.body })),
+        n.link && d.links && d.links[n.link]
+          ? h('button', { class: 'notice__link', type: 'button', text: t('srv.more'), on: { click: () => call('open_url', d.links[n.link]) } }) : null)));
   }
   function ctaFor(d) {
     if (d.install_running) return ['cta.continue', 'download', () => navigate('install')];
@@ -184,11 +206,26 @@
   }
   async function doPlay() {
     if (!S.data.has_account) { toast(t('acc.need'), 'bad'); navigate('account'); return; }
-    let r = await call('play', false);
+    let ignoreMemory = false;
+    let r = await call('play', ignoreMemory, false);
     if (r && r.error === 'low_memory') {
       const go = await confirmBox(t('mem.title'), t('mem.text', { free: r.free_gb, need: r.need_gb }), t('mem.play'), t('mem.cancel'));
       if (!go) return;
-      r = await call('play', true);
+      ignoreMemory = true;
+      r = await call('play', ignoreMemory, false);
+    }
+    if (r && r.error === 'maintenance') {
+      const go = await confirmBox(t('play.maintenance'), r.message || t('play.maintenanceText'), t('play.enterAnyway'), t('play.wait'));
+      if (!go) return;
+      r = await call('play', ignoreMemory, true);
+    } else if (r && r.error === 'restart_soon') {
+      const go = await confirmBox(t('play.restart'), t('play.restartText', { when: dateLabel(r.next_restart_at) }), t('play.enterAnyway'), t('play.wait'));
+      if (!go) return;
+      r = await call('play', ignoreMemory, true);
+    } else if (r && r.error === 'server_updating') {
+      const go = await confirmBox(t('play.updating'), t('play.updatingText', { when: dateLabel(r.next_restart_at) }), t('play.enterAnyway'), t('play.wait'));
+      if (!go) return;
+      r = await call('play', ignoreMemory, true);
     }
     if (r && r.ok && r.watch) launchScreen();
     else if (r && r.ok) toast('Spanish World…', 'ok');
@@ -250,10 +287,10 @@
       slides[si].classList.remove('is-on'); si = (si + 1) % N; slides[si].classList.add('is-on');
     }, 12000)];
     const stop = () => { timers.forEach(clearInterval); clearInterval(zTimer); };
-    const fail = (key, retry) => {
+    const fail = (key, retry, vars) => {
       stop(); showBtn.hidden = true;
       msg.hidden = false;
-      msg.replaceChildren(h('p', { text: t(key) }), h('div', { class: 'ls__msgbtns' },
+      msg.replaceChildren(h('p', { text: t(key, vars) }), h('div', { class: 'ls__msgbtns' },
         retry ? h('button', { class: 'ls__btn', type: 'button', text: t('ls.restartSteam'), on: { click: async (e) => {
           e.target.disabled = true; e.target.textContent = t('ls.restartingSteam');
           const r = await call('launch_restart_steam');
@@ -273,7 +310,7 @@
       phase.textContent = s.phase === 'updating' && s.mods_total
         ? t('ls.updating', { d: s.mods_done || 0, t: s.mods_total }) : t('ls.' + (s.status === 'handoff' ? 'go' : s.phase));
       showBtn.textContent = s.phase === 'updating' ? t('ls.skip') : t('ls.show');
-      if (s.status === 'failed') { fail({ closed: 'ls.closed', missing: 'ls.missing', mods_timeout: 'ls.modsTimeout', version: 'ls.version', steam_stuck: 'ls.steamStuck', disconnected: 'ls.disconnected' }[s.error] || 'ls.nostart', s.error === 'steam_stuck'); return; }
+      if (s.status === 'failed') { fail(s.error === 'version' && s.next_restart_at ? 'ls.versionAt' : ({ closed: 'ls.closed', missing: 'ls.missing', mods_timeout: 'ls.modsTimeout', version: 'ls.version', server_updating: 'ls.serverUpdating', steam_stuck: 'ls.steamStuck', disconnected: 'ls.disconnected' }[s.error] || 'ls.nostart'), s.error === 'steam_stuck', { when: dateLabel(s.next_restart_at) }); return; }
       if (s.status === 'handoff') { stop(); return; }
       setTimeout(poll, 500);
     })();
@@ -331,7 +368,9 @@
       item('headset', t('tools.support'), t('tools.supportSub'), 'support'));
   }
   function viewHome(d) {
-    return h('div', { class: 'home' },
+    const notices = noticeBanner(d, 1);
+    return h('div', { class: 'home' + (notices ? ' home--notice' : '') },
+      notices,
       h('div', { class: 'home__row1' }, pcPanel(d), panel('p-acc', 'user', t('acc.title'), t('acc.sub'), accountForm(d))),
       heroBand(d),
       h('div', { class: 'home__row3' }, advPanel(d), toolsPanel()));
@@ -577,8 +616,17 @@
       }, 7000);
     }
     const lore = (window.LORE[S.lang] || window.LORE.es);
+    const s = d.server || {};
+    const facts = h('div', { class: 'server-facts' },
+      h('span', {}, h('b', { text: t('srvp.state') }), h('em', { text: t('st.' + (s.state || (s.online ? 'up' : 'down'))) })),
+      h('span', {}, h('b', { text: t('srvp.version') }), h('em', { text: s.game_version || '—' })),
+      h('span', {}, h('b', { text: t('srvp.mods') }), h('em', { text: s.mod_count === null || s.mod_count === undefined ? '—' : s.mod_count })),
+      h('span', {}, h('b', { text: t('srvp.since') }), h('em', { text: dateLabel(s.since || s.loaded_at) })),
+      h('span', {}, h('b', { text: t('srvp.restart') }), h('em', { text: dateLabel(s.next_restart_at) })),
+      h('span', {}, h('b', { text: t('srvp.source') }), h('em', { text: t('srv.source.' + (s.source || 'local')) })));
     return h('div', { class: 'server' },
       h('section', { class: 'panel p-gallery' }, gallery),
+      panel('p-server-status', 'info', t('srvp.status'), t('srvp.statusSub'), facts, noticeBanner(d)),
       panel('p-lore', 'globe', t('lore.title'), t('srvp.sub'),
         h('div', { class: 'lore' }, h('div', { class: 'lore__cols' }, lore.map((pp) => h('p', { text: pp }))))));
   }
@@ -661,11 +709,11 @@
     clearInterval(S.srvTimer);
     S.srvTimer = setInterval(async () => {
       if (document.hidden) return;
-      const d = await call('get_state');
-      if (!d || d.error) return;
-      S.data = d;
-      for (const el of document.querySelectorAll('.srv')) el.replaceWith(serverChip(d));
-      updateBanner(d);
+      const server = await call('get_server');
+      if (!server || server.error) return;
+      S.data.server = server;
+      for (const el of document.querySelectorAll('.srv')) el.replaceWith(serverChip(S.data));
+      if (S.view === 'home' || S.view === 'server') render();
     }, 30000);
   }
 
