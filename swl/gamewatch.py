@@ -36,6 +36,8 @@ DEFAULT_TIMINGS: dict[str, float] = {"boot": 8, "mods": 37, "scripts": 5, "cloth
 _RX = [(k, re.compile(p), pct) for k, p, pct in PHASES if p]
 START_TIMEOUT_S = 150
 MENU_GRACE_S = 40
+CONNECT_TIMEOUT_S = 120
+STEAM_STUCK_S = 45
 TOTAL_TIMEOUT_S = 20 * 60
 
 user32 = ctypes.WinDLL("user32", use_last_error=True) if os.name == "nt" else None
@@ -88,6 +90,16 @@ def focus(hwnd: int) -> None:
         user32.AttachThreadInput(me, fg_thread, False)
 
 
+def _kill(pid: int | None) -> None:
+    if not pid:
+        return
+    try:
+        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=15,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def logs_dir() -> str:
     return os.path.join(os.path.expanduser("~"), "Zomboid", "Logs")
 
@@ -96,6 +108,7 @@ def logs_dir() -> str:
 class LaunchWatch:
     timings: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_TIMINGS))
     on_handoff: object = None  # callable(motivo) cuando el juego ya se puede enseñar
+    pre_launch: object = None  # callable(watch) -> None | "error": espera mods al dia y lanza el juego
     state: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -125,6 +138,8 @@ class LaunchWatch:
 
     def _percent(self, phase: str) -> int:
         keys = [k for k, _p, _pct in PHASES]
+        if phase not in keys:
+            return 0
         i = keys.index(phase)
         base = PHASES[i][2]
         nxt = PHASES[i + 1][2] if i + 1 < len(PHASES) else 100
@@ -143,6 +158,16 @@ class LaunchWatch:
         return out
 
     def run(self) -> None:
+        if callable(self.pre_launch):
+            self._set(status="updating", phase="updating")
+            error = self.pre_launch(self)
+            if error:
+                self._set(status="failed", error=error)
+                return
+            self._t0 = time.time()
+            self._phase_t = {"boot": self._t0}
+            self._set(status="starting", phase="boot")
+            self._force = False  # "Ver el juego ya" durante la espera solo salta la espera de mods
         pid = hwnd = None
         log_fh = None
         phase = "boot"
@@ -188,6 +213,14 @@ class LaunchWatch:
                                 booting_at = time.time()
             self._set(phase=phase, percent=self._percent(phase))
             if phase == "connecting":
+                # No se da paso al juego hasta que confirma los mods con el servidor: si Steam no responde o la
+                # version no coincide, el juego se queda parado sin decir nada (visto el 01/12).
+                result = self._wait_mods_check(log_fh)
+                if result in ("version", "steam_stuck", "disconnected"):
+                    _kill(pid)
+                    self.hidden_hwnd = None
+                    self._set(status="failed", error=result)
+                    return
                 self._handoff("connecting", hwnd)
                 return
             if self._force:
@@ -197,6 +230,30 @@ class LaunchWatch:
                 self._handoff("menu", hwnd)  # sin entrada directa: se enseña el menu
                 return
             time.sleep(0.3)
+
+    def _wait_mods_check(self, log_fh) -> str:  # type: ignore[no-untyped-def]
+        """Tras "conectando": 'ok', 'version', 'steam_stuck', 'disconnected' o 'timeout' (se da paso igual)."""
+        start = time.time()
+        confirm_at = None
+        while time.time() - start < CONNECT_TIMEOUT_S:
+            for line in log_fh.readlines() if log_fh else []:
+                if "CheckItemState -> Ready" in line:
+                    return "ok"
+                if "CheckItemState -> Fail" in line:
+                    return "version"
+                if "WorkshopConfirm" in line and confirm_at is None:
+                    confirm_at = time.time()
+                    self._set(phase="checking")
+                if "OnConnectFailed" in line or "Disconnected," in line:
+                    return "disconnected"
+                if "ResetLua" in line or "GameLoadingState" in line:
+                    return "ok"
+            if confirm_at and time.time() - confirm_at > STEAM_STUCK_S:
+                return "steam_stuck"
+            if self._force:
+                return "ok"
+            time.sleep(0.3)
+        return "timeout"
 
     def reveal(self, take_focus: bool) -> None:
         """Vuelve a mostrar la ventana del juego. El foco solo se pasa si el jugador estaba mirando el launcher."""

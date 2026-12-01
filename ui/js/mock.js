@@ -121,6 +121,7 @@
     },
     launch_show_game: async () => { if (st.launch) st.launch.forced = true; return { ok: true }; },
     launch_back: async () => { st.launch = null; return { ok: true }; },
+    launch_restart_steam: async () => { await wait(1500); st.launch = { t0: Date.now(), forced: false }; return { ok: true, watch: true }; },
     start_repair: async () => {
       st.repair = { running: true, items: [], summary: '' };
       (async () => {

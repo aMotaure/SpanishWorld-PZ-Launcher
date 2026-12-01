@@ -1,0 +1,39 @@
+import io
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from swl import gamewatch  # noqa: E402
+
+
+def log(*lines: str) -> io.StringIO:
+    return io.StringIO("".join(f"[01-12-26 10:20:15.968] LOG  : General f:0 st:0> {x}.\n" for x in lines))
+
+
+class WaitModsCheckTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.w = gamewatch.LaunchWatch()
+
+    def test_ready(self) -> None:
+        f = log("ConnectToServerState: WorkshopConfirm GetItemState()=Subscribed|Installed ID=1",
+                "ConnectToServerState: item state CheckItemState -> Ready ID=1")
+        self.assertEqual(self.w._wait_mods_check(f), "ok")
+
+    def test_version_mismatch(self) -> None:
+        f = log("ConnectToServerState: item state CheckItemState -> Fail ID=3834741758", "Disconnecting,", "Disconnected,")
+        self.assertEqual(self.w._wait_mods_check(f), "version")
+
+    def test_disconnected(self) -> None:
+        self.assertEqual(self.w._wait_mods_check(log("LOGGED INTO : 6734 millisecond", "Disconnected,")), "disconnected")
+
+    def test_steam_stuck(self) -> None:
+        f = log("ConnectToServerState: WorkshopConfirm GetItemState()=Subscribed|Installed ID=1")
+        with mock.patch.object(gamewatch, "STEAM_STUCK_S", 0.5):
+            self.assertEqual(self.w._wait_mods_check(f), "steam_stuck")
+
+
+if __name__ == "__main__":
+    unittest.main()

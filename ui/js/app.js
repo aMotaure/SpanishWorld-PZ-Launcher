@@ -226,10 +226,16 @@
       slides[si].classList.remove('is-on'); si = (si + 1) % N; slides[si].classList.add('is-on');
     }, 7000)];
     const stop = () => timers.forEach(clearInterval);
-    const fail = (key) => {
+    const fail = (key, retry) => {
       stop(); showBtn.hidden = true;
       msg.hidden = false;
       msg.replaceChildren(h('p', { text: t(key) }), h('div', { class: 'ls__msgbtns' },
+        retry ? h('button', { class: 'ls__btn', type: 'button', text: t('ls.restartSteam'), on: { click: async (e) => {
+          e.target.disabled = true; e.target.textContent = t('ls.restartingSteam');
+          const r = await call('launch_restart_steam');
+          box.remove();
+          if (r && r.ok && r.watch) launchScreen(); else { toast((r && r.error) || t('err.generic'), 'bad'); await refresh(); render(); }
+        } } }) : null,
         h('button', { class: 'ls__btn', type: 'button', text: t('ls.back'), on: { click: async () => { await call('launch_back'); box.remove(); await refresh(); render(); } } }),
         h('button', { class: 'ls__btn ls__btn--ghost', type: 'button', text: t('ls.support'), on: { click: async () => { await call('launch_back'); box.remove(); navigate('support'); } } })));
     };
@@ -240,8 +246,10 @@
       shown = Math.max(shown, s.percent || 0);
       fill.style.width = shown + '%'; pct.textContent = shown + '%';
       zcv.style.left = 'calc(' + shown + '% - 60px)';
-      phase.textContent = t('ls.' + (s.status === 'handoff' ? 'go' : s.phase));
-      if (s.status === 'failed') { fail(s.error === 'closed' ? 'ls.closed' : 'ls.nostart'); return; }
+      phase.textContent = s.phase === 'updating' && s.mods_total
+        ? t('ls.updating', { d: s.mods_done || 0, t: s.mods_total }) : t('ls.' + (s.status === 'handoff' ? 'go' : s.phase));
+      showBtn.textContent = s.phase === 'updating' ? t('ls.skip') : t('ls.show');
+      if (s.status === 'failed') { fail({ closed: 'ls.closed', missing: 'ls.missing', mods_timeout: 'ls.modsTimeout', version: 'ls.version', steam_stuck: 'ls.steamStuck', disconnected: 'ls.disconnected' }[s.error] || 'ls.nostart', s.error === 'steam_stuck'); return; }
       if (s.status === 'handoff') { stop(); return; }
       setTimeout(poll, 500);
     })();
@@ -490,7 +498,7 @@
     const right = panel('p-incl', 'file', s ? t('sup.done') : t('sup.incl'), s ? '' : t('sup.inclSub'),
       h('ul', { class: 'files' }, SUP_FILES.map(([name, key]) => h('li', { class: 'file' + (s ? (has(name) ? ' is-ok' : ' is-missing') : '') },
         ico(s ? (has(name) ? 'checkCircle' : 'minus') : 'file', 'file__ico'),
-        h('span', { class: 'file__txt' }, h('code', { text: name }), h('small', { text: s && !has(name) ? t('sup.missingFile') : t(key) }))))),
+        h('span', { class: 'file__txt' }, h('code', { text: name }), h('small', { text: s && !has(name) ? t(name === 'hs_err_pid' ? 'sup.noCrash' : 'sup.missingFile') : t(key) }))))),
       s ? h('div', { class: 'sup__after' }, h('span', { class: 'path__txt', title: s.folder, text: s.folder }),
         ghostButton(t('sup.folder'), 'folder', () => call('open_folder', s.folder), 'ghostbtn--small'))
         : h('p', { class: 'note' }, ico('shield'), h('span', { text: t('sup.noPass') })));

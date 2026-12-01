@@ -126,6 +126,7 @@ def workshop_status(libs: list[str], ids: list[str]) -> dict[str, WorkshopItem]:
         details = vdf.get_ci(root, "WorkshopItemDetails")
         installed = installed if isinstance(installed, dict) else {}
         details = details if isinstance(details, dict) else {}
+        pending = str(vdf.get_ci(root, "NeedsUpdate") or "0") != "0" or str(vdf.get_ci(root, "NeedsDownload") or "0") != "0"
         for wid in ids:
             if wid in found and found[wid].state == "ok":
                 continue
@@ -138,6 +139,8 @@ def workshop_status(libs: list[str], ids: list[str]) -> dict[str, WorkshopItem]:
             if isinstance(det, dict):
                 latest = det.get("latest_manifest")
                 if isinstance(latest, str) and latest and latest != inst.get("manifest"):
+                    state = "updating"
+                elif pending and str(det.get("latest_timeupdated") or "") not in ("", str(inst.get("timeupdated") or "")):
                     state = "updating"
             found[wid] = WorkshopItem(wid, state, folder)
     for wid in ids:

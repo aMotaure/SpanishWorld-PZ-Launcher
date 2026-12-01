@@ -333,19 +333,54 @@ class Api:
                 write_log("play: desactivado 'Pausar cuando se pierda el foco'")
             launch.write_ticket(srv["name"], srv["host"], int(srv["port"]), st["username"], pwd_hash)
             launch.wipe_ticket_later()
-            launch.play(steam.get_steam_path())
         except Exception as e:  # noqa: BLE001
             write_log("play: " + traceback.format_exc())
             return {"ok": False, "error": str(e)}
-        write_log("play: lanzado")
         self._start_watch(st)
         return {"ok": True, "watch": True}
+
+    def _pre_launch(self, w: gamewatch.LaunchWatch) -> str | None:
+        """Antes de abrir el juego: todos los mods de la coleccion al dia en Steam (si no, el juego se queda
+        parado al conectar o el servidor rechaza la version). Luego lanza el juego. Devuelve un error o None."""
+        steam_path = steam.get_steam_path()
+        libs = steam.get_libraries(steam_path)
+        try:
+            ids = collection.items(self._cfg["collection_id"])
+        except Exception as e:  # noqa: BLE001 - sin red se lanza igual: el juego lo comprobara al conectar
+            write_log(f"play: no se pudo leer la coleccion ({e}), se lanza sin comprobar mods")
+            ids = []
+        t0, nudged = time.time(), False
+        while ids:
+            status = steam.workshop_status(libs, ids)
+            missing = [i for i, s in status.items() if s.state == "missing"]
+            pending = [i for i, s in status.items() if s.state != "ok"]
+            w._set(mods_total=len(ids), mods_done=len(ids) - len(pending))
+            if missing:
+                write_log(f"play: faltan {len(missing)} mods de la coleccion: {', '.join(missing[:5])}")
+                return "missing"
+            if not pending:
+                break
+            if not nudged:
+                write_log(f"play: {len(pending)} mods actualizandose en Steam, esperando")
+                try:
+                    os.startfile("steam://open/downloads")  # type: ignore[attr-defined]
+                except OSError:
+                    pass
+                nudged = True
+            if w._force:
+                break
+            if time.time() - t0 > 20 * 60:
+                return "mods_timeout"
+            time.sleep(3)
+        launch.play(steam_path)
+        write_log("play: lanzado")
+        return None
 
     # ---------- pantalla de carga mientras arranca el juego ----------
     def _start_watch(self, st: dict) -> None:
         timings = dict(gamewatch.DEFAULT_TIMINGS)
         timings.update({k: float(v) for k, v in (st.get("launch_timings") or {}).items() if k in timings})
-        self._watch = gamewatch.LaunchWatch(timings=timings, on_handoff=self._on_handoff)
+        self._watch = gamewatch.LaunchWatch(timings=timings, on_handoff=self._on_handoff, pre_launch=self._pre_launch)
         threading.Thread(target=self._watch.run, daemon=True).start()
         self._cover(True)
 
@@ -395,6 +430,30 @@ class Api:
         if self._watch:
             self._watch.force_show()
         return {"ok": True}
+
+    def launch_restart_steam(self) -> dict:
+        """Steam se quedo sin responder con los mods del servidor (01/12): se reinicia Steam y se vuelve a JUGAR."""
+        import subprocess
+
+        steam_path = steam.get_steam_path()
+        exe = os.path.join(steam_path, "steam.exe") if steam_path else None
+        if not exe or not os.path.isfile(exe):
+            return {"ok": False, "error": "No encuentro Steam."}
+        write_log("play: reiniciando Steam por mods sin responder")
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.Popen([exe, "-shutdown"], creationflags=flags)
+        for _ in range(60):
+            time.sleep(1)
+            if not steam.is_steam_running():
+                break
+        subprocess.Popen([exe, "-silent"], creationflags=flags)
+        for _ in range(90):
+            time.sleep(1)
+            if steam.is_steam_running():
+                break
+        time.sleep(15)  # deja que Steam consulte el Workshop y ponga en cola lo que falte
+        self._watch = None
+        return self.play()
 
     def launch_back(self) -> dict:
         """Tras un fallo (el juego no arranca o se cierra): vuelve al launcher normal."""
