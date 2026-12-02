@@ -123,6 +123,7 @@
       return { categorias: { horas_sobrevividas: board(25, 3186), muertes: board(25, 190), tiempo_jugado_horas: board(25, 228) } };
     },
     community_profile: async (player) => ({ ficha: { jugador: player || 'Superviviente', horas_sobrevividas: 983, muertes: 2, tiempo_jugado_horas: 67, profesion: 'Carpintero', perks: { Aiming: 7, Reloading: 10, Axe: 3, LongBlade: 9, Woodwork: 8, Fitness: 4, Strength: 6, Farming: 5, Doctor: 9, Fishing: 1 }, rasgos: ['Fuerte', 'Valiente', 'Madrugador'], ropa: ['Chaqueta militar', 'Pantalón vaquero', 'Botas'], arma_favorita: { nombre: 'Katana', bajas: 214 }, puestos: { muertes: { posicion: 12, total: 71 }, tiempo_jugado_horas: { posicion: 20, total: 111 } } }, propia: !player || player === 'Superviviente', visible: false }),
+    community_news: async () => ({ items: [{ red: 'youtube', titulo: 'OPERACIÓN CEREBRO | La batalla por nuestra libertad', url: 'https://www.youtube.com/watch?v=abc123', fecha: '2026-10-18', imagen: null }, { red: 'aviso', titulo: 'Evento el sábado a las 22:00', url: 'https://discord.gg/x', fecha: '', imagen: null }, { red: 'youtube', titulo: 'Spanish World', url: 'https://www.youtube.com/watch?v=def456', fecha: '2026-10-03', imagen: null }] }),
     community_online: async () => ({ jugadores: ['Manfred', 'Joseph FIR', 'Xinaski', 'Neiflesh'] }),
     alert_window: async () => ({ ok: true }),
     community_visibility: async (show) => ({ ok: true, mostrar: show }),

@@ -27,7 +27,7 @@ OVERFLOW = """() => {
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="msedge", headless=True, args=["--allow-file-access-from-files"])
-    page = browser.new_page(viewport={"width": 1100, "height": 700})
+    page = browser.new_page(viewport={"width": 1100, "height": 752})
     page.on("requestfailed", lambda r: errors.append("falta " + r.url.split("/ui/")[-1][:80]))
     page.on("pageerror", lambda exc: errors.append(str(exc)[:200]))
     page.on("console", lambda msg: errors.append(msg.text[:200]) if msg.type == "error" else None)
@@ -40,6 +40,8 @@ with sync_playwright() as p:
         page.screenshot(path=str(target))
         shots.append(target)
         issues = page.evaluate(OVERFLOW)
+        if "[object " in page.inner_text("body"):
+            print(name, "-> hay un [object HTML...] en pantalla")
         if issues:
             print(name, "->", issues)
 
@@ -73,7 +75,7 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 1920, "height": 1080})
     page.locator('[data-view="home"]').first.click()
     snap("08_completa_inicio")
-    page.set_viewport_size({"width": 1100, "height": 700})
+    page.set_viewport_size({"width": 1100, "height": 752})
     page.locator("#lang-en").click() if page.locator("#lang-en").count() else page.get_by_text("EN", exact=True).click()
     page.wait_for_timeout(900)
     for view in ("home", "server", "support", "community"):

@@ -23,7 +23,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .i { display: inline-flex; width: 18px; height: 18px; flex: 0 0 auto; }
 .ico { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-#app { position: absolute; left: 0; top: 0; width: 1100px; height: 700px; display: grid; grid-template-rows: 40px 46px 1fr; transform-origin: 0 0; }
+#app { position: absolute; left: 0; top: 0; width: 1100px; height: 752px; display: grid; grid-template-rows: 40px 46px minmax(0, 1fr) 52px; transform-origin: 0 0; }
 #app.booting .view { opacity: 0; }
 .bg { position: absolute; inset: 0; background: url("../assets/fondo.webp") center bottom / cover no-repeat, var(--bg0); z-index: 0; }
 .matrix { position: absolute; inset: 0; width: 1100px; height: 700px; z-index: 0; opacity: .55; mix-blend-mode: screen; pointer-events: none; }
@@ -685,4 +685,13 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .online b { color: var(--txt2); text-transform: uppercase; font-size: 11px; margin-right: 4px; }
 .online span { padding: 1px 9px; border-radius: 999px; border: 1px solid rgba(57, 255, 138, .45); }
 .online em { color: var(--txt3); font-style: normal; }
+
+.news { grid-row: 4; display: flex; gap: 8px; align-items: center; padding: 4px 12px; border-top: 1px solid rgba(124, 37, 195, .6); background: rgba(10, 6, 21, .92); overflow: hidden; z-index: 5; }
+.news__item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 42px; padding: 2px 8px 2px 3px; border-radius: 8px; border: 1px solid rgba(43, 241, 254, .25); background: transparent; color: var(--txt); cursor: pointer; text-align: left; font: 500 11.5px "Outfit"; }
+.news__item:hover { border-color: var(--cyan); background: rgba(124, 37, 195, .28); }
+.news__item img { width: 62px; height: 35px; object-fit: cover; border-radius: 5px; flex: none; }
+.news__txt { display: flex; flex-direction: column; min-width: 0; }
+.news__txt b, .news__item--link b { font: 800 9.5px "Outfit"; text-transform: uppercase; color: var(--pink); }
+.news__txt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news__item--link { justify-content: center; }
 

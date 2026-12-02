@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 MAX_RESPONSE = 2 * 1024 * 1024
 MAX_IMAGE = 300 * 1024
-IMAGE_HOSTS = {"images.steamusercontent.com", "steamuserimages-a.akamaihd.net", "shared.fastly.steamstatic.com"}
+IMAGE_HOSTS = {"i.ytimg.com", "images.steamusercontent.com", "steamuserimages-a.akamaihd.net", "shared.fastly.steamstatic.com"}
 
 
 class Client:
@@ -49,6 +49,7 @@ class Client:
     def visibility(self, show): return self._post("/v1/ficha/visibilidad", {"mostrar": bool(show)})
     def rules(self): return self._post("/v1/normas")
     def online(self): return self._post("/v1/conectados")
+    def news(self): return self._post("/v1/novedades")
 
 
 def preview_data_url(url: str, cache: Path | None = None) -> str | None:

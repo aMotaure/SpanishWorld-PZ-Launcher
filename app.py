@@ -71,6 +71,7 @@ class Api:
         self._healthy = False
         self._fullscreen = False
         self._user_full = False
+        self._news_urls: set[str] = set()
         self._status = serverstatus.load_cache(self._cfg) if "status" in self._cfg else None
         self._status_source = "cache" if self._status is not None else "local"
         self._status_failure: str | None = None
@@ -454,6 +455,21 @@ class Api:
     def community_online(self):
         client = self._suggestions_client(); return client.online() if client else {"error": "no_account"}
 
+    def community_news(self) -> dict:
+        client = self._suggestions_client()
+        data = client.news() if client else {"error": "no_account"}
+        pattern = re.compile(r"^https://(www\.)?(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|discord\.gg)/[A-Za-z0-9_./?=&%@-]{1,200}$")
+        items = []
+        for item in (data or {}).get("items", [])[:6]:
+            url = str(item.get("url", ""))
+            if not pattern.match(url):
+                continue
+            self._news_urls.add(url)
+            image = str(item.get("imagen", ""))
+            items.append({"red": clean(item.get("red", ""), 12), "titulo": clean(item.get("titulo", ""), 120), "url": url,
+                          "fecha": clean(item.get("fecha", ""), 10), "imagen": suggestions.preview_data_url(image) if image else None})
+        return {"items": items}
+
     def alert_window(self) -> dict:
         """Parpadea el boton de la barra de tareas sin robar el foco."""
         try:
@@ -786,6 +802,7 @@ class Api:
         """Solo URLs exactas de la configuracion firmada (redes y coleccion)."""
         allowed = {u for u in self._cfg.get("links", {}).values() if isinstance(u, str) and u.startswith("https://")}
         allowed.add(collection.page_url(self._cfg["collection_id"]))
+        allowed.update(self._news_urls)
         if isinstance(url, str) and url in allowed:
             webbrowser.open(url)
             return {"ok": True}
@@ -901,9 +918,14 @@ def main() -> None:
     api = Api()
     if "--selftest" not in sys.argv:
         threading.Thread(target=api._update_thread, daemon=True).start()
+    try:
+        import ctypes
+        height = min(752, max(600, ctypes.windll.user32.GetSystemMetrics(1) - 48))
+    except Exception:  # noqa: BLE001
+        height = 700
     window = webview.create_window(
         APP_TITLE, url=resource("ui", "index.html"), js_api=api,
-        width=1100, height=700, resizable=False, frameless=True, easy_drag=False,
+        width=round(height * 1100 / 752), height=height, resizable=False, frameless=True, easy_drag=False,
         background_color="#07040F")
     api._window = window
     window.events.closed += api._reveal_game  # cerrar el launcher (o Alt+F4) nunca deja el juego oculto
