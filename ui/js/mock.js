@@ -35,7 +35,7 @@
         current: ready ? { xms: 4, xmx: 12 } : null, max: lowram ? 6 : 26, low_ram: lowram },
       mods: { total: 65, done: ready ? 65 : 0 },
       account: Object.assign({}, st.account), has_account: st.account.has_password,
-      suggestions_available: true,
+      suggestions_available: true, community_available: true,
       ready_to_play: ready || (st.progress && st.progress.ok === true),
       install_running: !!(st.progress && st.progress.running),
       server: { name: 'Spanish World', host: 'spanishworld.ddns.net', port: 16261, online: true, players: 14,
@@ -118,8 +118,11 @@
     suggestions_propose: async () => ({ ok: true, id: 1 }),
     suggestions_vote: async () => ({ ok: true }), suggestions_comment: async () => ({ ok: true }),
     suggestions_state: async () => ({ ok: true }), suggestions_delete: async () => ({ ok: true }),
-    community_ranking: async () => ({ categorias: { zombis: { top: [{ posicion: 1, jugador: 'Ana', valor: 840 }], yo: { posicion: 8, jugador: 'Superviviente', valor: 120 } }, horas_sobrevividas: { top: [], yo: null }, muertes: { top: [], yo: null }, distancia_km: { top: [], yo: null }, tiempo_jugado_horas: { top: [], yo: null } } }),
-    community_profile: async (player) => ({ ficha: { jugador: player || 'Superviviente', zombis: 120, horas_sobrevividas: 18, muertes: 2, distancia_km: 44, tiempo_jugado_horas: 42.5 }, propia: player === 'Superviviente', visible: false }),
+    community_ranking: async () => {
+      const board = (n, base) => ({ top: Array.from({ length: n }, (_, i) => ({ posicion: i + 1, jugador: ['Lena', 'Cuty', 'Red_Death', 'Tony Jules', 'Joseph FIR'][i % 5] + (i > 4 ? ' ' + i : ''), valor: base - i * 7 })), yo: { posicion: 12, jugador: 'Superviviente', valor: 120 }, total: 111 });
+      return { categorias: { horas_sobrevividas: board(25, 3186), muertes: board(25, 190), tiempo_jugado_horas: board(25, 228) } };
+    },
+    community_profile: async (player) => ({ ficha: { jugador: player || 'Superviviente', horas_sobrevividas: 983, muertes: 2, tiempo_jugado_horas: 67, profesion: 'Carpintero', perks: { Aiming: 7, Reloading: 10, Axe: 3, LongBlade: 9, Woodwork: 8, Fitness: 4, Strength: 6, Farming: 5, Doctor: 9, Fishing: 1 }, rasgos: ['Fuerte', 'Valiente', 'Madrugador'], ropa: ['Chaqueta militar', 'Pantalón vaquero', 'Botas'], arma_favorita: { nombre: 'Katana', bajas: 214 }, puestos: { muertes: { posicion: 12, total: 71 }, tiempo_jugado_horas: { posicion: 20, total: 111 } } }, propia: !player || player === 'Superviviente', visible: false }),
     community_visibility: async (show) => ({ ok: true, mostrar: show }),
     community_rules: async () => ({ texto: '# Normas\n- Respeta a los demás.\n- No hagas trampas.' }),
     play: async (ignoreMemory) => {

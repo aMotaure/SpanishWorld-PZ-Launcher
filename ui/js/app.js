@@ -141,10 +141,15 @@
   function viewRanking() {
     const data = S.ranking;
     if (!data || data.error) return h('p', { class: 'note', text: t(data && data.error ? 'mods.' + data.error : 'mods.loading') });
-    return h('div', { class: 'community-grid' }, Object.entries(data.categorias || {}).map(([key, board]) =>
-      h('section', { class: 'panel' }, h('header', { class: 'panel__head' }, h('div', { class: 'panel__titles' }, h('h2', { text: t('rank.' + key) }))),
-        h('div', { class: 'panel__body' }, (board.top || []).length ? h('ol', { class: 'rank-list' }, board.top.map((row) => h('li', {}, MEDALS[row.posicion - 1] ? h('img', { class: 'rank-medal', src: MEDALS[row.posicion - 1], alt: '#' + row.posicion }) : h('b', { text: '#' + row.posicion }), h('span', { text: row.jugador }), h('em', { text: row.valor })))) : comEmpty(t('community.empty')),
-          board.yo ? h('p', { class: 'note', text: t('rank.you', { pos: board.yo.posicion, value: board.yo.valor }) }) : null))));
+    const boards = Object.entries(data.categorias || {});
+    if (!boards.length) return comEmpty(t('community.empty'));
+    const me = ((S.data.account || {}).username || '').toLowerCase();
+    return h('div', { class: 'community-grid community-grid--' + Math.min(boards.length, 5) }, boards.map(([key, board]) =>
+      h('section', { class: 'board' }, h('h3', { text: t('rank.' + key) }),
+        h('ol', { class: 'rank-list' }, (board.top || []).map((row) => h('li', { class: row.jugador.toLowerCase() === me ? 'is-me' : '' },
+          MEDALS[row.posicion - 1] ? h('img', { class: 'rank-medal', src: MEDALS[row.posicion - 1], alt: '#' + row.posicion }) : h('b', { text: row.posicion }),
+          h('span', { text: row.jugador, title: row.jugador }), h('em', { text: num(row.valor) })))),
+        h('p', { class: 'board__you', text: board.yo ? t('rank.you', { pos: board.yo.posicion, value: num(board.yo.valor) }) : t('rank.notYet') }))));
   }
 
   const SKILL_GROUPS = {
@@ -206,8 +211,8 @@
     const chips = (list) => list && list.length ? h('div', { class: 'dos__chips' }, list.map((x) => h('span', { text: x }))) : h('p', { class: 'note', text: t('dos.later') });
     const head = [f.titulo, f.profesion, f.faccion].filter(Boolean).join(' · ');
     return h('div', { class: 'dos' },
-      h('div', { class: 'dos__head' }, h('h3', { text: f.jugador }), head ? h('p', { text: head }) : null,
-        f.descripcion ? h('p', { class: 'note', text: f.descripcion }) : null),
+      h('div', { class: 'dos__head' }, h('div', { class: 'com-avatar' }, h('span', { text: f.jugador.slice(0, 1).toUpperCase() }), h('img', { src: 'assets/com_marco.webp', alt: '' })),
+        h('div', {}, h('h3', { text: f.jugador }), head ? h('p', { text: head }) : null, f.descripcion ? h('p', { class: 'note', text: f.descripcion }) : null)),
       h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].map((k) => stat(k, f[k]))),
       h('div', { class: 'dos__two' },
         block(t('dos.profile'), radar(levels), h('p', { class: 'dos__sumline', text: t('dos.totals', { levels: totalLevels, maxed }) })),
@@ -220,14 +225,15 @@
   }
 
   function viewProfile() {
-    const input = h('input', { class: 'field__input', maxlength: '48', value: (S.profile && S.profile.ficha && S.profile.ficha.jugador) || (S.data.account || {}).username || '' });
-    const find = ghostButton(t('community.search'), 'user', async () => { S.profile = await call('community_profile', input.value.trim()); render(); });
+    const own = (S.data.account || {}).username || '';
     const data = S.profile;
-    const body = data && data.ficha ? dossier(data.ficha) : h('p', { class: 'note', text: data && data.error ? t('profile.' + data.error) : t('mods.loading') });
-    const toggle = data && data.propia ? ghostButton(data.visible ? t('profile.hide') : t('profile.show'), 'shield', async () => { await call('community_visibility', !data.visible); S.profile = await call('community_profile', input.value.trim()); render(); }) : null;
-    const name = (data && data.ficha && data.ficha.jugador) || (S.data.account || {}).username || '?';
-    const avatar = h('div', { class: 'com-avatar' }, h('span', { text: name.slice(0, 1).toUpperCase() }), h('img', { src: 'assets/com_marco.webp', alt: '' }));
-    return panel('', 'user', t('community.profile'), '', h('div', { class: 'com-profile' }, avatar, h('div', { class: 'com-profile__side' }, h('div', { class: 'field__box' }, input), find, toggle)), body);
+    const input = h('input', { class: 'field__input', maxlength: '48', placeholder: t('community.searchHint'), value: (data && data.ficha && data.ficha.jugador) || own });
+    const search = async (name) => { S.profile = await call('community_profile', name); render(); };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(input.value.trim()); });
+    const toggle = data && data.propia ? ghostButton(data.visible ? t('profile.hide') : t('profile.show'), 'shield', async () => { await call('community_visibility', !data.visible); search(''); }) : null;
+    const mine = data && !data.propia ? ghostButton(t('season.myProfile'), 'user', () => search('')) : null;
+    const body = data && data.ficha ? dossier(data.ficha) : comEmpty(data && data.error ? t('profile.' + data.error) : t('mods.loading'));
+    return h('div', {}, h('div', { class: 'com-bar' }, h('div', { class: 'field__box' }, input), ghostButton(t('community.search'), 'user', () => search(input.value.trim())), mine, toggle), body);
   }
 
   function viewRules() {
@@ -239,8 +245,10 @@
       else if (/^[-*]\s+/.test(line)) { if (!list) { list = h('ul'); box.append(list); } list.append(h('li', { text: line.replace(/^[-*]\s+/, '') })); }
       else { list = null; box.append(h('p', { text: line })); }
     }
-    return panel('', 'shield', t('community.rules'), '', box);
+    return h('div', { class: 'board board--rules' }, box);
   }
+
+  const PLACES = [["Asakusa", 0.5364, 0.6497], ["Base del centro comercial", 0.6794, 0.0739], ["Base militar", 0.453, 0.6114], ["Big Bear Lake", 0.2881, 0.5265], ["Búnker Serenity", 0.2336, 0.5219], ["Cathaya Valley", 0.3684, 0.7188], ["Crossroads", 0.5843, 0.4503], ["DawnTown", 0.1566, 0.4616], ["Floatopia", 0.232, 0.3078], ["Fort Waterfront", 0.5178, 0.6155], ["Greenleaf", 0.3308, 0.5867], ["IrisEyot", 0.2334, 0.6299], ["Louisville", 0.646, 0.1283], ["Mansión Riverside", 0.4249, 0.3386], ["Maplewood", 0.4138, 0.4747], ["March Ridge", 0.5058, 0.7115], ["Mount Crow", 0.6768, 0.5703], ["Muldraugh", 0.5359, 0.5441], ["Nettle Township", 0.344, 0.5237], ["Over the River", 0.6761, 0.385], ["Prisión TWD", 0.6086, 0.5294], ["Raven Creek", 0.2539, 0.9006], ["Riverside", 0.3205, 0.2985], ["Rosewood", 0.4056, 0.6473], ["Savannah", 0.7674, 0.4598], ["West Point", 0.5809, 0.3823]];
 
   function viewMap() {
     const img = h('img', { class: 'srvmap__img', src: 'assets/mapa_servidor.webp', alt: t('community.map'), draggable: 'false' });
@@ -257,7 +265,22 @@
     box.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY, box.scrollLeft, box.scrollTop]; box.setPointerCapture(e.pointerId); });
     box.addEventListener('pointermove', (e) => { if (drag) { box.scrollLeft = drag[2] - (e.clientX - drag[0]); box.scrollTop = drag[3] - (e.clientY - drag[1]); } });
     box.addEventListener('pointerup', () => { drag = null; });
-    return h('div', { class: 'srvmap-wrap' }, box, h('div', { class: 'srvmap__tools' },
+    const fill = () => {
+      if (!box.clientHeight || !img.naturalHeight) return;
+      setZoom(Math.max(1, box.clientHeight / (box.clientWidth * img.naturalHeight / img.naturalWidth)));
+      box.scrollLeft = (img.clientWidth - box.clientWidth) * 0.42;
+    };
+    img.addEventListener('load', () => requestAnimationFrame(fill));
+    if (img.complete) requestAnimationFrame(fill);
+    const go = h('select', { class: 'srvmap__go', 'aria-label': t('map.go') }, h('option', { value: '', text: t('map.go') }),
+      PLACES.map(([name], i) => h('option', { value: String(i), text: name })));
+    go.addEventListener('change', () => {
+      const place = PLACES[Number(go.value)]; if (!go.value || !place) return;
+      setZoom(4);
+      box.scrollLeft = place[1] * img.clientWidth - box.clientWidth / 2;
+      box.scrollTop = place[2] * img.clientHeight - box.clientHeight / 2;
+    });
+    return h('div', { class: 'srvmap-wrap' }, go, box, h('div', { class: 'srvmap__tools' },
       h('button', { type: 'button', text: '+', on: { click: () => setZoom(zoom * 1.4) } }),
       h('button', { type: 'button', text: '−', on: { click: () => setZoom(zoom / 1.4) } })),
       h('p', { class: 'note', text: t('community.mapHint') }));
@@ -612,11 +635,35 @@
     return h('div', { class: 'home' },
       h('div', { class: 'home__row1' }, pcPanel(d), panel('p-acc', 'user', t('acc.title'), t('acc.sub'), accountForm(d))),
       heroBand(d),
-      h('div', { class: 'home__row3' }, advPanel(d), toolsPanel()));
+      h('div', { class: 'home__row3' }, advPanel(d), d.community_available && d.has_account ? seasonPanel(d) : toolsPanel()));
   }
 
   /* ---------- INSTALACION ---------- */
   const STEPS = ['checks', 'collection', 'zombiebuddy', 'ram', 'approvals', 'modorder', 'account', 'verify'];
+  const num = (v) => v === undefined || v === null ? '—' : Math.round(Number(v)).toLocaleString(S.lang === 'es' ? 'es-ES' : 'en-GB');
+
+  function seasonPanel(d) {
+    const body = h('div', { class: 'season' });
+    const paint = (r) => {
+      const f = r && r.ficha;
+      if (!f) { body.replaceChildren(h('p', { class: 'note', text: t(r && r.error ? 'season.none' : 'mods.loading') })); return; }
+      const cell = (key) => {
+        const pos = (f.puestos || {})[key];
+        return h('div', {}, h('span', { text: t('rank.' + key) }), h('b', { text: num(f[key]) }), h('em', { text: pos ? t('dos.pos', { pos: pos.posicion, total: pos.total }) : '' }));
+      };
+      body.replaceChildren(h('div', { class: 'season__grid' }, ['tiempo_jugado_horas', 'horas_sobrevividas', 'muertes'].map(cell)),
+        h('div', { class: 'season__go' },
+          ghostButton(t('season.myProfile'), 'user', () => { S.communitySection = 'profile'; navigate('community'); }),
+          ghostButton(t('season.ranking'), 'globe', () => { S.communitySection = 'ranking'; navigate('community'); })));
+    };
+    paint(S.season);
+    if (!S.season || Date.now() - (S.seasonAt || 0) > 120000) {
+      S.seasonAt = Date.now();
+      call('community_profile', '').then((r) => { S.season = r || { error: 'unavailable' }; paint(S.season); });
+    }
+    return panel('p-season', 'user', t('season.title'), t('season.sub'), body);
+  }
+
   async function startInstall() {
     const opts = S.ram ? { xms: S.ram.xms, xmx: S.ram.xmx } : {};
     const r = await call('start_install', opts);
@@ -727,7 +774,7 @@
     return h('div', { class: 'account' },
       h('div', { class: 'account__art' },
         h('img', { class: 'account__coin', src: window.FX.reduced.matches ? 'assets/logo_moneda_estatica.png' : 'assets/logo_moneda.webp', alt: '' }),
-        h('img', { class: 'account__marca', src: 'assets/marca.webp', alt: '' })),
+        d.community_available && d.has_account ? seasonPanel(d) : h('img', { class: 'account__marca', src: 'assets/marca.webp', alt: '' })),
       panel('p-acc p-acc--big', 'user', t('acc.title'), t('acc.sub'),
         h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('acc.help1') })),
         h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('acc.help2') })),
@@ -765,7 +812,7 @@
             h('span', { class: 'pill pill--ok' }, ico('check'), h('span', { text: t('rep.ok', { n: count('ok') }) })),
             h('span', { class: 'pill pill--fixed' }, ico('refresh'), h('span', { text: t('rep.fixed', { n: count('fixed') }) })),
             h('span', { class: 'pill pill--error' }, ico('alert'), h('span', { text: t('rep.error', { n: count('error') }) })))
-            : h('p', { class: 'rephead__checks', text: t('rep.checks') })),
+            : null),
         r && r.running ? h('div', { class: 'scanner' }, h('span')) :
           hexButton(t(r ? 'rep.again' : 'rep.run'), 'refresh', startRepair, { small: true })));
     const list = h('div', { class: 'replist' }, items.map((x) => h('div', { class: 'repitem repitem--' + x.status },
@@ -773,7 +820,9 @@
       h('div', { class: 'repitem__txt' }, h('b', { text: x.check }), h('span', { title: x.detail, text: x.detail })))));
     return h('div', { class: 'repair' }, head,
       items.length ? h('section', { class: 'panel p-replist' }, list) :
-        h('section', { class: 'panel p-replist p-replist--empty' }, h('p', { class: 'note' }, ico('shield'), h('span', { text: t('rep.tip') }))));
+        h('section', { class: 'panel p-replist p-replist--empty' },
+          h('div', { class: 'repchecks' }, t('rep.checks').split('·').map((x) => h('div', {}, ico('checkCircle'), h('span', { text: x.trim() })))),
+          h('p', { class: 'note' }, ico('shield'), h('span', { text: t('rep.tip') }))));
   }
 
   /* ---------- SOPORTE ---------- */
@@ -804,7 +853,10 @@
       s ? h('div', { class: 'sup__after' }, h('span', { class: 'path__txt', title: s.folder, text: s.folder }),
         ghostButton(t('sup.folder'), 'folder', () => call('open_folder', s.folder), 'ghostbtn--small'))
         : h('p', { class: 'note' }, ico('shield'), h('span', { text: t('sup.noPass') })));
-    return h('div', { class: 'support' }, left, right);
+    const faq = panel('p-faq', 'shield', t('faq.title'), t('faq.sub'), h('div', { class: 'faq' },
+      [1, 2, 3, 4, 5].map((i) => h('details', {}, h('summary', { text: t('faq.q' + i) }), h('p', { text: t('faq.a' + i) })))));
+    const tabs = h('div', { class: 'supcol' }, faq, right);
+    return h('div', { class: 'support' }, left, tabs);
   }
 
   /* ---------- SERVIDOR ---------- */
@@ -866,7 +918,12 @@
       h('span', {}, h('b', { text: t('srvp.mods') }), h('em', { text: s.mod_count === null || s.mod_count === undefined ? '—' : s.mod_count })));
     const pending = s.pending && s.pending.length
       ? h('div', { class: 'server-pending', text: t('srvp.pending', { time: humanDate(s.next_restart_at, false) }) }) : null;
-    const statusPanel = h('div', { class: 'server-status' }, facts, pending, noticeBanner(d),
+    const restarts = d.server && d.server.next_restart_at ? h('div', { class: 'restarts' }, h('b', { text: t('srv.nextOnes') }),
+      [0, 6, 12, 18].map((hours) => {
+        const when = new Date(new Date(d.server.next_restart_at).getTime() + hours * 3600000);
+        return h('span', { text: when.toLocaleTimeString(S.lang === 'es' ? 'es-ES' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) });
+      })) : null;
+    const statusPanel = h('div', { class: 'server-status' }, facts, restarts, pending, noticeBanner(d),
       h('div', { class: 'server-source', text: sourceLabel(s) }));
     return h('div', { class: 'server' },
       h('section', { class: 'panel p-gallery' }, gallery),

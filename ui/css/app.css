@@ -611,3 +611,70 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .dos .dos__bars div { grid-template-columns: 112px minmax(0, 1fr) 18px; }
 .dos__bars .is-zero { opacity: .45; }
 
+.community__main .com-head { height: 60px; }
+.community__main .com-head h2 { font-size: 20px; }
+.community__body .p-mods > .panel__head { display: none; }
+.community .community-grid { display: grid; height: 100%; gap: 8px; grid-template-rows: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.community .community-grid--1 { grid-template-columns: 1fr; }
+.community .community-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.community .community-grid--4, .community .community-grid--5 { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.board { display: flex; flex-direction: column; min-height: 0; padding: 8px 10px; border-radius: 10px; background: rgba(16, 9, 29, .94); border: 1.5px solid rgba(43, 241, 254, .45); }
+.board h3 { font: 800 14px "Outfit"; padding-bottom: 5px; border-bottom: 1px solid rgba(43, 241, 254, .3); }
+.board .rank-list { flex: 1; min-height: 0; overflow-y: auto; margin: 4px 0; padding: 0; list-style: none; scrollbar-width: thin; scrollbar-color: var(--vio2) transparent; }
+.board .rank-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 3px 4px; border-radius: 6px; font-size: 12.5px; }
+.board .rank-list li b { text-align: center; color: var(--txt2); }
+.board .rank-list li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board .rank-list li em { font-style: normal; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; }
+.board .rank-list li.is-me { background: rgba(239, 84, 215, .22); box-shadow: inset 0 0 0 1px var(--pink); }
+.board .rank-list li:hover { background: rgba(124, 37, 195, .28); }
+.board__you { padding-top: 5px; border-top: 1px solid rgba(124, 37, 195, .6); font: 700 12px "Outfit"; color: var(--pink); }
+.board--rules { height: 100%; overflow-y: auto; padding: 12px 18px; }
+.board--rules .rules ul { margin: 4px 0 10px; padding-left: 20px; }
+.board--rules .rules li { margin-bottom: 4px; line-height: 1.5; }
+.board--rules .rules h3 { margin: 6px 0; border: 0; }
+.com-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.com-bar .field__box { flex: 1; min-width: 0; }
+.com-bar button { flex: none; width: auto; white-space: nowrap; }
+.season { display: flex; flex-direction: column; gap: 8px; height: 100%; justify-content: space-between; }
+.season__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.season__grid div { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 7px 4px; border-radius: 8px; background: var(--field); border: 1px solid rgba(124, 37, 195, .7); }
+.season__grid span { font-size: 10px; text-transform: uppercase; color: var(--txt2); min-height: 26px; display: flex; align-items: center; }
+.season__grid b { font: 800 21px "Outfit"; }
+.season__grid em { font-style: normal; font-size: 10.5px; color: var(--cyan); min-height: 14px; }
+.season__go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+
+.dos { margin-top: 0; }
+.dos__head { display: flex; align-items: center; gap: 12px; }
+.dos__head .com-avatar { width: 66px; height: 66px; }
+.dos__head .com-avatar span { font-size: 26px; }
+
+.acc:not(.acc--big) { gap: 3px; }
+.acc:not(.acc--big) .acc__status { padding: 0 8px; font-size: 10.5px; line-height: 15px; }
+.acc:not(.acc--big) .acc__status ~ .acc__foot .acc__local em { display: none; }
+.srvmap-wrap { gap: 6px; }
+.srvmap__go { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--cyan); background: rgba(5, 5, 14, .92); color: var(--txt); font: 700 12px "Outfit"; }
+.account__art .p-season { width: 380px; height: auto; margin-top: 14px; }
+.repchecks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; padding: 0 14px; margin-bottom: 14px; }
+.repchecks div { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 9px; background: var(--field); border: 1px solid rgba(124, 37, 195, .7); font-size: 12.5px; }
+.repchecks .i { width: 17px; height: 17px; color: var(--cyan); flex: none; }
+.p-replist--empty .panel__body, .p-replist--empty { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.supcol { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
+.supcol .p-incl .files { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.supcol .p-incl .panel__head p { display: none; }
+.supcol .p-incl .file small { display: none; }
+.p-faq .panel__body { overflow-y: auto; }
+.faq details { border-radius: 8px; border: 1px solid rgba(124, 37, 195, .7); background: var(--field); margin-bottom: 5px; }
+.faq summary { cursor: pointer; padding: 7px 11px; font: 700 12.5px "Outfit"; }
+.faq summary:hover { color: var(--cyan); }
+.faq p { padding: 0 11px 9px; font-size: 12px; color: var(--txt2); line-height: 1.45; }
+.restarts { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.restarts b { color: var(--txt2); text-transform: uppercase; font-size: 11px; }
+.restarts span { padding: 2px 9px; border-radius: 999px; border: 1px solid rgba(43, 241, 254, .45); font-weight: 700; }
+.server { grid-template-rows: 165px auto minmax(0, 1fr); }
+
+.server .gallery__marca { display: none; }
+.srvmap-wrap .note { background: none; border: 0; padding: 0; font-size: 11px; color: var(--txt3); }
+.srvmap { height: 440px; }
