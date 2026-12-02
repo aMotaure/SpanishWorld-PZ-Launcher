@@ -554,4 +554,24 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .srvmap__img { width: 100%; display: block; user-select: none; }
 .srvmap__tools { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 5px; }
 .srvmap__tools button { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--cyan); background: rgba(5, 5, 14, .85); color: var(--txt); font: 700 18px "Outfit"; cursor: pointer; }
+.dos { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.dos__head h3 { font: 800 22px "Outfit"; }
+.dos__head p { color: var(--cyan); font-size: 12.5px; }
+.dos__stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.dos__stat { display: flex; flex-direction: column; padding: 7px 9px; border-radius: 8px; background: var(--field); border: 1px solid rgba(124, 37, 195, .7); }
+.dos__stat span { font-size: 10.5px; text-transform: uppercase; color: var(--txt2); }
+.dos__stat b { font: 800 19px "Outfit"; }
+.dos__stat em { font-style: normal; font-size: 11px; color: var(--cyan); }
+.dos__skills { display: grid; grid-template-columns: 280px 1fr; gap: 10px; }
+.dos__block h4 { font: 700 12px "Outfit"; text-transform: uppercase; color: var(--txt2); margin-bottom: 5px; }
+.radar { width: 100%; height: 200px; }
+.radar__ring { fill: none; stroke: rgba(43, 241, 254, .2); }
+.radar__shape { fill: rgba(239, 84, 215, .3); stroke: var(--cyan); stroke-width: 2; }
+.radar__label { fill: var(--txt2); font: 700 10px "Outfit"; }
+.dos__bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; max-height: 200px; overflow: auto; }
+.dos__bars div { display: grid; grid-template-columns: 105px 1fr 20px; align-items: center; gap: 6px; font-size: 11.5px; }
+.dos__bars u { height: 6px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.dos__bars i { display: block; height: 100%; background: var(--cyan); }
+.dos__chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.dos__chips span { padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(43, 241, 254, .4); font-size: 11.5px; }
 

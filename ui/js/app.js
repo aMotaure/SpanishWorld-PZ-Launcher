@@ -147,11 +147,72 @@
           board.yo ? h('p', { class: 'note', text: t('rank.you', { pos: board.yo.posicion, value: board.yo.valor }) }) : null))));
   }
 
+  const SKILL_GROUPS = {
+    combat: ['Axe', 'Blunt', 'SmallBlunt', 'LongBlade', 'SmallBlade', 'Spear', 'Maintenance'],
+    firearm: ['Aiming', 'Reloading'],
+    physical: ['Fitness', 'Strength', 'Sprinting', 'Lightfoot', 'Nimble', 'Sneak'],
+    crafting: ['Woodwork', 'Cooking', 'Electricity', 'Mechanics', 'MetalWelding', 'Tailoring', 'Blacksmith', 'Carving', 'Glassmaking', 'FlintKnapping', 'Masonry', 'Pottery'],
+    farming: ['Farming', 'Husbandry', 'Butchering'],
+    survival: ['Doctor', 'Fishing', 'Trapping', 'PlantScavenging', 'Tracking']
+  };
+
+  function skillList(perks) {
+    if (Array.isArray(perks)) return perks.filter((x) => x && x.id).map((x) => [x.id, Number(x.lvl) || 0]);
+    return Object.entries(perks || {}).map(([k, v]) => [k, Number(v) || 0]);
+  }
+
+  function radar(skills) {
+    const levels = new Map(skills);
+    const keys = Object.keys(SKILL_GROUPS);
+    const ns = 'http://www.w3.org/2000/svg';
+    const node = (tag, attrs) => { const el = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
+    const svg = node('svg', { viewBox: '0 0 260 200', class: 'radar' });
+    const point = (i, r) => [130 + Math.sin(i * 2 * Math.PI / keys.length) * r, 100 - Math.cos(i * 2 * Math.PI / keys.length) * r];
+    for (const r of [25, 50, 75]) svg.append(node('polygon', { class: 'radar__ring', points: keys.map((_, i) => point(i, r).join(',')).join(' ') }));
+    const shape = keys.map((key, i) => {
+      const ids = SKILL_GROUPS[key];
+      const ratio = ids.reduce((sum, id) => sum + (levels.get(id) || 0), 0) / (ids.length * 10);
+      return point(i, Math.max(3, Math.min(1, Math.sqrt(ratio)) * 75)).join(',');
+    }).join(' ');
+    svg.append(node('polygon', { class: 'radar__shape', points: shape }));
+    keys.forEach((key, i) => {
+      const [x, y] = point(i, 90);
+      const label = node('text', { x, y: y + 3, class: 'radar__label', 'text-anchor': x > 140 ? 'start' : x < 120 ? 'end' : 'middle' });
+      label.textContent = t('skill.group.' + key);
+      svg.append(label);
+    });
+    return svg;
+  }
+
+  function dossier(f) {
+    const stat = (key, value) => {
+      const pos = (f.puestos || {})[key];
+      return h('div', { class: 'dos__stat' }, h('span', { text: t('rank.' + key) }), h('b', { text: value }),
+        pos ? h('em', { text: t('dos.pos', { pos: pos.posicion, total: pos.total }) }) : null);
+    };
+    const skills = skillList(f.perks).sort((a, b) => b[1] - a[1]);
+    const block = (title, ...content) => h('section', { class: 'dos__block' }, h('h4', { text: title }), ...content);
+    const chips = (list) => list && list.length ? h('div', { class: 'dos__chips' }, list.map((x) => h('span', { text: x }))) : h('p', { class: 'note', text: t('community.empty') });
+    const head = [f.titulo, f.profesion, f.faccion].filter(Boolean).join(' · ');
+    return h('div', { class: 'dos' },
+      h('div', { class: 'dos__head' }, h('h3', { text: f.jugador }), head ? h('p', { text: head }) : null,
+        f.descripcion ? h('p', { class: 'note', text: f.descripcion }) : null),
+      h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].filter((k) => f[k] !== undefined).map((k) => stat(k, f[k]))),
+      skills.length ? h('div', { class: 'dos__skills' }, block(t('dos.profile'), radar(skills)),
+        block(t('dos.skills'), h('div', { class: 'dos__bars' }, skills.map(([id, level]) => {
+          const fill = h('i'); fill.style.width = (level * 10) + '%';
+          return h('div', {}, h('span', { text: t('skill.' + id) === 'skill.' + id ? id : t('skill.' + id) }), h('u', {}, fill), h('b', { text: level }));
+        })))) : null,
+      f.arma_favorita ? block(t('dos.weapon'), h('p', { text: t('dos.weaponLine', { name: f.arma_favorita.nombre, kills: f.arma_favorita.bajas }) })) : null,
+      f.profesion !== undefined ? block(t('dos.traits'), chips(f.rasgos)) : null,
+      f.profesion !== undefined ? block(t('dos.clothes'), chips(f.ropa)) : null);
+  }
+
   function viewProfile() {
     const input = h('input', { class: 'field__input', maxlength: '48', value: (S.profile && S.profile.ficha && S.profile.ficha.jugador) || (S.data.account || {}).username || '' });
     const find = ghostButton(t('community.search'), 'user', async () => { S.profile = await call('community_profile', input.value.trim()); render(); });
     const data = S.profile;
-    const body = data && data.ficha ? h('dl', { class: 'profile-stats' }, Object.entries(data.ficha).filter(([k]) => k !== 'jugador').map(([k,v]) => [h('dt', { text: t('rank.' + k) }), h('dd', { text: v })])) : h('p', { class: 'note', text: data && data.error ? t('profile.' + data.error) : t('mods.loading') });
+    const body = data && data.ficha ? dossier(data.ficha) : h('p', { class: 'note', text: data && data.error ? t('profile.' + data.error) : t('mods.loading') });
     const toggle = data && data.propia ? ghostButton(data.visible ? t('profile.hide') : t('profile.show'), 'shield', async () => { await call('community_visibility', !data.visible); S.profile = await call('community_profile', input.value.trim()); render(); }) : null;
     const name = (data && data.ficha && data.ficha.jugador) || (S.data.account || {}).username || '?';
     const avatar = h('div', { class: 'com-avatar' }, h('span', { text: name.slice(0, 1).toUpperCase() }), h('img', { src: 'assets/com_marco.webp', alt: '' }));
