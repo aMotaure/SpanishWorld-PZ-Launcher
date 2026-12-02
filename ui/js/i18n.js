@@ -197,6 +197,27 @@ window.I18N = {
   }
 };
 
+Object.assign(window.I18N.es, {
+  'nav.suggestions': 'Sugerencias', 'mods.title': 'Sugerencias de mods', 'mods.sub': 'La comunidad decide qué estudiar para el servidor',
+  'mods.url': 'Enlace del Workshop o id', 'mods.propose': 'PROPONER', 'mods.sent': 'Propuesta enviada', 'mods.error': 'No se pudo completar la acción',
+  'mods.loading': 'Cargando sugerencias…', 'mods.no_account': 'Guarda primero tu cuenta y contraseña.', 'mods.bad_password': 'La contraseña guardada es incorrecta.', 'mods.no_user': 'Esa cuenta todavía no existe en el servidor.', 'mods.unavailable': 'El servicio de sugerencias no está disponible ahora.',
+  'mods.privacy': 'Opcional: se envían tu usuario y la verificación de la contraseña, además de tus propuestas, votos y comentarios.',
+  'mods.hours': 'Llevas {have} de {need} horas. Puedes ver todo; participar se activa al alcanzar el mínimo.',
+  'mods.meta': '{subs} suscriptores · Propuesto por {author}', 'mods.installed': 'YA EN EL SERVIDOR', 'mods.comments': 'Comentarios ({n})', 'mods.comment': 'Escribe un comentario', 'mods.send': 'Enviar', 'mods.delete': 'Borrar', 'mods.deleteComment': 'Borrar comentario', 'mods.reason': 'Motivo del estado', 'mods.saveState': 'Guardar estado',
+  'mods.state.pendiente': 'Pendiente', 'mods.state.estudio': 'En estudio', 'mods.state.aceptado': 'Aceptado', 'mods.state.rechazado': 'Rechazado',
+  'mods.state.all': 'Todos los estados', 'mods.top': 'Top', 'mods.new': 'Nuevas'
+});
+Object.assign(window.I18N.en, {
+  'nav.suggestions': 'Suggestions', 'mods.title': 'Mod suggestions', 'mods.sub': 'The community decides what the server team should review',
+  'mods.url': 'Workshop link or id', 'mods.propose': 'SUGGEST', 'mods.sent': 'Suggestion sent', 'mods.error': 'The action could not be completed',
+  'mods.loading': 'Loading suggestions…', 'mods.no_account': 'Save your account and password first.', 'mods.bad_password': 'The saved password is incorrect.', 'mods.no_user': 'This account does not exist on the server yet.', 'mods.unavailable': 'The suggestions service is unavailable right now.',
+  'mods.privacy': 'Optional: your username and password verification are sent, together with your suggestions, votes and comments.',
+  'mods.hours': 'You have {have} of {need} hours. You can see everything; participation unlocks at the minimum.',
+  'mods.meta': '{subs} subscribers · Suggested by {author}', 'mods.installed': 'ALREADY ON THE SERVER', 'mods.comments': 'Comments ({n})', 'mods.comment': 'Write a comment', 'mods.send': 'Send', 'mods.delete': 'Delete', 'mods.deleteComment': 'Delete comment', 'mods.reason': 'Status reason', 'mods.saveState': 'Save status',
+  'mods.state.pendiente': 'Pending', 'mods.state.estudio': 'Under review', 'mods.state.aceptado': 'Accepted', 'mods.state.rechazado': 'Rejected',
+  'mods.state.all': 'All statuses', 'mods.top': 'Top', 'mods.new': 'Newest'
+});
+
 window.LORE = {
   "es": [
     "Nadie sabe exactamente cuándo se perdió el control. Primero fueron noticias confusas. Carreteras cerradas. Presencia militar. Evacuaciones.",

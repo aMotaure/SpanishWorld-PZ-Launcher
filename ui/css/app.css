@@ -509,3 +509,27 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .upd--info .upd__ico { color: var(--cyan); }
 .upd--info .notice__count { background: var(--cyan); }
 .upd__x { border: 0; background: transparent; color: var(--txt2); font: 700 18px "Outfit"; cursor: pointer; padding: 0 6px; }
+
+/* sugerencias */
+.mods { height: 100%; overflow: auto; padding: 18px 22px 28px; }
+.p-mods { min-height: calc(100% - 4px); }
+.mods__notice { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid rgba(43,241,254,.35); border-radius: 9px; background: rgba(43,241,254,.08); color: var(--txt2); font: 500 12px "Outfit"; }
+.mods__notice button { border: 0; background: none; color: var(--cyan); cursor: pointer; }
+.mods__hours { margin: 0 0 12px; padding: 9px 12px; border-left: 3px solid var(--amber); color: var(--amber); background: rgba(255,200,87,.08); }
+.mods__propose { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 14px; }
+.mods__filters { display: flex; gap: 7px; margin-bottom: 12px; }.mods__filters button,.mods__filters select { border: 1px solid rgba(43,241,254,.25); border-radius: 7px; padding: 6px 10px; background: rgba(43,241,254,.06); color: var(--txt); font: 600 11px "Outfit"; }
+.mods__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.modcard { display: grid; grid-template-columns: 126px 1fr; min-height: 132px; overflow: hidden; border: 1px solid rgba(255,255,255,.13); border-radius: 10px; background: rgba(12,8,24,.78); }
+.modcard__img { width: 126px; height: 100%; object-fit: cover; background: linear-gradient(145deg, rgba(43,241,254,.14), rgba(170,91,255,.12)); }
+.modcard__body { padding: 11px 12px; min-width: 0; }
+.modcard__top { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+.modcard h3 { margin: 0; color: var(--txt); font: 700 15px "Outfit"; }
+.modcard__meta,.modcard__reason { margin: 5px 0; color: var(--txt2); font: 500 11px "Outfit"; }
+.modstate { flex: 0 0 auto; padding: 3px 7px; border-radius: 10px; font: 700 9px "Red Hat Mono"; text-transform: uppercase; }
+.modstate--pendiente { color: var(--amber); background: rgba(255,200,87,.12); }.modstate--estudio { color: var(--cyan); background: rgba(43,241,254,.12); }.modstate--aceptado { color: #70ef9b; background: rgba(112,239,155,.12); }.modstate--rechazado { color: var(--red); background: rgba(255,77,109,.12); }
+.modcard__installed { color: #70ef9b; font: 700 10px "Red Hat Mono"; }
+.modcard__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.modcard__actions button,.modcard__actions select,.modcard summary { border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 4px 7px; background: rgba(255,255,255,.05); color: var(--txt); font: 600 10px "Outfit"; cursor: pointer; }
+.modcard__staff { display: flex; gap: 5px; flex-wrap: wrap; }.modcard__staff input,.modcomments__form input { min-width: 120px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 4px 7px; background: rgba(255,255,255,.05); color: var(--txt); font: 500 10px "Outfit"; }
+.modcard details { position: relative; }.modcomments { padding: 6px 2px; }.modcomments p { margin: 4px 0; color: var(--txt2); font: 500 10px "Outfit"; }
+@media (max-width: 900px) { .mods__grid { grid-template-columns: 1fr; } }

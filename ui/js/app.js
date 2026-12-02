@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
   const S = { data: null, lang: 'es', view: 'home', progress: null, repair: null, support: null, ram: null,
-    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false, dismissedNotice: null };
+    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false, dismissedNotice: null, modSort: 'top', modState: 'all' };
 
   /* ---------- utilidades ---------- */
   function t(key, vars) {
@@ -80,10 +80,11 @@
   }
 
   /* ---------- barra superior y navegacion ---------- */
-  const TABS = [['home', 'home'], ['install', 'download'], ['account', 'user'], ['repair', 'wrench'], ['support', 'headset'], ['server', 'globe']];
+  const TABS = [['home', 'home'], ['install', 'download'], ['account', 'user'], ['suggestions', 'globe'], ['repair', 'wrench'], ['support', 'headset'], ['server', 'globe']];
   function renderChrome() {
     const tabs = $('tabs'); tabs.replaceChildren();
     for (const [key, icon] of TABS) {
+      if (key === 'suggestions' && !(S.data && S.data.suggestions_available)) continue;
       tabs.append(h('button', { class: 'tab' + (S.view === key ? ' is-active' : ''), type: 'button', 'data-view': key,
         on: { click: () => navigate(key) } }, ico(icon), h('span', { text: t('nav.' + key) })));
     }
@@ -111,6 +112,42 @@
     clearInterval(S.galleryTimer);
     render();
     if (view === 'server') refreshServerNow();
+    if (view === 'suggestions') loadSuggestions();
+  }
+
+  async function loadSuggestions() { S.suggestions = await call('suggestions_list'); render(); }
+  function viewSuggestions() {
+    const data = S.suggestions;
+    const url = h('input', { class: 'field__input', maxlength: '240', placeholder: t('mods.url') });
+    const propose = hexButton(t('mods.propose'), 'download', async () => { const r = await call('suggestions_propose', url.value.trim()); toast(r && r.ok ? t('mods.sent') : t('mods.error'), r && r.ok ? 'ok' : 'bad'); if (r && r.ok) loadSuggestions(); }, { small: true });
+    if (!data) return h('div', { class: 'mods' }, panel('', 'globe', t('mods.title'), t('mods.sub'), h('p', { class: 'note', text: t('mods.loading') })));
+    if (data.error) return h('div', { class: 'mods' }, panel('', 'globe', t('mods.title'), t('mods.sub'), h('p', { class: 'note', text: t('mods.' + data.error) })));
+    const yo = data.yo || {};
+    const notice = localStorage.getItem('sw-mods-notice') ? null : h('div', { class: 'mods__notice' }, h('span', { text: t('mods.privacy') }), h('button', { type: 'button', text: '×', on: { click: (e) => { localStorage.setItem('sw-mods-notice', '1'); e.currentTarget.parentNode.remove(); } } }));
+    const visible = (data.mods || []).filter((m) => S.modState === 'all' || m.estado === S.modState).slice().sort((a,b) => S.modSort === 'new' ? b.id-a.id : (b.a_favor-b.en_contra)-(a.a_favor-a.en_contra));
+    const filters = h('div', { class: 'mods__filters' },
+      h('button', { type: 'button', text: t('mods.top'), on: { click: () => { S.modSort='top'; render(); } } }),
+      h('button', { type: 'button', text: t('mods.new'), on: { click: () => { S.modSort='new'; render(); } } }),
+      h('select', { on: { change: (e) => { S.modState=e.target.value; render(); } } }, ['all','pendiente','estudio','aceptado','rechazado'].map((x) => h('option', { value:x, selected:x===S.modState }, t('mods.state.'+x)))));
+    const cards = visible.map((m) => h('article', { class: 'modcard' },
+      m.preview_data ? h('img', { class: 'modcard__img', src: m.preview_data, alt: '' }) : h('div', { class: 'modcard__img modcard__img--empty' }),
+      h('div', { class: 'modcard__body' }, h('div', { class: 'modcard__top' }, h('h3', { text: m.titulo }), h('span', { class: 'modstate modstate--' + m.estado, text: t('mods.state.' + m.estado) })),
+        h('p', { class: 'modcard__meta', text: t('mods.meta', { subs: m.subs || 0, author: m.autor || '—' }) }),
+        m.ya_instalado ? h('b', { class: 'modcard__installed', text: t('mods.installed') }) : null,
+        m.motivo ? h('p', { class: 'modcard__reason', text: m.motivo }) : null,
+        h('div', { class: 'modcard__actions' },
+          h('button', { type: 'button', text: '▲ ' + m.a_favor, disabled: !yo.puede, on: { click: async () => { await call('suggestions_vote', m.id, m.mi_voto === 1 ? 0 : 1); loadSuggestions(); } } }),
+          h('button', { type: 'button', text: '▼ ' + m.en_contra, disabled: !yo.puede, on: { click: async () => { await call('suggestions_vote', m.id, m.mi_voto === -1 ? 0 : -1); loadSuggestions(); } } }),
+          h('details', {}, h('summary', { text: t('mods.comments', { n: m.n_comentarios }) }), h('div', { class: 'modcomments' },
+            (m.comentarios || []).map((c) => h('p', {}, h('b', { text: c.autor + ': ' }), h('span', { text: c.texto }),
+              yo.staff ? h('button', { type: 'button', text: '×', title: t('mods.deleteComment'), on: { click: async () => { await call('suggestions_delete', null, c.id); loadSuggestions(); } } }) : null)),
+            yo.puede ? (() => { const input = h('input', { maxlength: '300', placeholder: t('mods.comment') }); return h('div', { class: 'modcomments__form' }, input,
+              h('button', { type: 'button', text: t('mods.send'), on: { click: async () => { await call('suggestions_comment', m.id, input.value); loadSuggestions(); } } })); })() : null)),
+          yo.staff ? (() => { const sel=h('select', {}, ['pendiente','estudio','aceptado','rechazado'].map((x) => h('option', { value: x, selected: x === m.estado }, t('mods.state.' + x)))); const reason=h('input', { maxlength:'300', value:m.motivo || '', placeholder:t('mods.reason') }); return h('span', { class:'modcard__staff' }, sel, reason, h('button', { type:'button', text:t('mods.saveState'), on:{ click:async()=>{ await call('suggestions_state',m.id,sel.value,reason.value); loadSuggestions(); } } })); })() : null,
+          yo.staff ? h('button', { type: 'button', text: t('mods.delete'), on: { click: async () => { await call('suggestions_delete', m.id, null); loadSuggestions(); } } }) : null))));
+    return h('div', { class: 'mods' }, notice, panel('p-mods', 'globe', t('mods.title'), t('mods.sub'),
+      !yo.puede ? h('p', { class: 'mods__hours', text: t('mods.hours', { have: Math.floor(yo.horas), need: yo.min_horas }) }) : null,
+      h('div', { class: 'mods__propose' }, url, propose), filters, h('div', { class: 'mods__grid' }, cards)));
   }
 
   /* ---------- INICIO ---------- */
@@ -798,7 +835,7 @@
     updateBanner(d);
     topBanner(d);
     const v = $('view');
-    const views = { home: viewHome, install: viewInstall, account: viewAccount, repair: viewRepair, support: viewSupport, server: viewServer };
+    const views = { home: viewHome, install: viewInstall, account: viewAccount, suggestions: viewSuggestions, repair: viewRepair, support: viewSupport, server: viewServer };
     v.replaceChildren(views[S.view](d));
     v.dataset.view = S.view;
     applyBars();

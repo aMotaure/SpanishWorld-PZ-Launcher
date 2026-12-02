@@ -43,6 +43,11 @@ for (const code of ['maintenance', 'restart_soon', 'server_updating']) {
   assert.ok(app.includes("r.error === '" + code + "'"), 'falta el aviso de juego ' + code);
 }
 assert.ok(calls.has('check_account'), 'la interfaz no comprueba la cuenta');
+for (const name of ['suggestions_list', 'suggestions_propose', 'suggestions_vote', 'suggestions_comment', 'suggestions_state', 'suggestions_delete']) {
+  assert.ok(calls.has(name), 'falta contrato de sugerencias: ' + name);
+}
+assert.ok(/suggestions_available/.test(app), 'la pestaña Sugerencias no depende de account_check');
+assert.ok(/preview_data/.test(app), 'la interfaz no usa miniaturas data: entregadas por Python');
 assert.ok(app.includes("r.error === 'bad_password'"), 'play no muestra contraseña equivocada');
 assert.ok(app.includes("r.error === 'no_user'"), 'play no confirma la creación de usuario');
 assert.ok(/call\('play',\s*ignoreMemory,\s*ignoreStatus,\s*true\)/.test(app), 'no_user no permite continuar tras confirmar');

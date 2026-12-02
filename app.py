@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import datetime
 import os
 import re
@@ -14,7 +15,7 @@ import webbrowser
 import webview
 
 from swl.backup import BackupSession
-from swl import (__version__, account, accountcheck, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram,
+from swl import (__version__, account, accountcheck, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram, suggestions,
                  repair, serverquery, serverstatus, steam, support, system_info, update, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
@@ -168,6 +169,7 @@ class Api:
             return {
                 "version": __version__, "lang": st.get("lang"), "first_run": not st.get("lang"),
                 "account_check": self._account_check,
+                "suggestions_available": "account_check" in self._cfg,
                 "crash": support.last_crash(game, float(st.get("crash_seen", 0) or 0)),
                 "update": {"ready": self._update is not None,
                            "version": self._update.version if self._update else None},
@@ -391,6 +393,49 @@ class Api:
         result = accountcheck.check(url, st["username"], pwd_hash)
         self._account_check = result
         return result
+
+    def _suggestions_client(self):
+        cfg = self._cfg.get("account_check")
+        if not cfg:
+            return None
+        base = self._status.data.get("account_url") if cfg.get("from_status") is True and self._status else cfg.get("url", "")
+        if base.endswith("/v1/cuenta"):
+            base = base[:-len("/v1/cuenta")]
+        st = account.load_settings(); pwd_hash = account.get_pwd_hash(st)
+        if not (base and st.get("username") and pwd_hash):
+            return None
+        return suggestions.Client(base, st["username"], pwd_hash)
+
+    def suggestions_list(self):
+        client = self._suggestions_client()
+        if not client:
+            return {"error": "no_account"}
+        value = client.list()
+        if not value:
+            return {"error": "unavailable"}
+        if value.get("result") in {"bad_password", "no_user"}:
+            return {"error": value["result"]}
+        mods = value.get("mods", [])
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            previews = pool.map(lambda mod: suggestions.preview_data_url(str(mod.get("preview_url", ""))), mods)
+            for mod, preview in zip(mods, previews):
+                mod["preview_data"] = preview
+        return value
+
+    def suggestions_propose(self, url):
+        client = self._suggestions_client(); return client.propose(url) if client else {"error": "no_account"}
+
+    def suggestions_vote(self, mod_id, vote):
+        client = self._suggestions_client(); return client.vote(mod_id, vote) if client else {"error": "no_account"}
+
+    def suggestions_comment(self, mod_id, text):
+        client = self._suggestions_client(); return client.comment(mod_id, text) if client else {"error": "no_account"}
+
+    def suggestions_state(self, mod_id, state, reason):
+        client = self._suggestions_client(); return client.state(mod_id, state, reason) if client else {"error": "no_account"}
+
+    def suggestions_delete(self, mod_id=None, comment_id=None):
+        client = self._suggestions_client(); return client.delete(mod_id, comment_id) if client else {"error": "no_account"}
 
     def play(self, ignore_memory: bool = False, ignore_status: bool = False,
              confirm_no_user: bool = False) -> dict:

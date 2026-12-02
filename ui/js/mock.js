@@ -35,6 +35,7 @@
         current: ready ? { xms: 4, xmx: 12 } : null, max: lowram ? 6 : 26, low_ram: lowram },
       mods: { total: 65, done: ready ? 65 : 0 },
       account: Object.assign({}, st.account), has_account: st.account.has_password,
+      suggestions_available: true,
       ready_to_play: ready || (st.progress && st.progress.ok === true),
       install_running: !!(st.progress && st.progress.running),
       server: { name: 'Spanish World', host: 'spanishworld.ddns.net', port: 16261, online: true, players: 14,
@@ -109,6 +110,14 @@
       st.account = { username: u, remember: !!r, has_password: true }; return { ok: true };
     },
     check_account: async () => st.account.has_password ? { result: 'ok', hours: 42.5 } : null,
+    suggestions_list: async () => ({ yo: { horas: 42.5, min_horas: 50, puede: false, staff: false }, mods: [
+      { id: 1, titulo: 'Common Sense', preview_data: null, subs: 1860000, tags: ['Build 42'], build: '42', a_favor: 84,
+        en_contra: 3, mi_voto: 0, estado: 'estudio', motivo: 'Revisando compatibilidad.', autor: 'Superviviente', fecha: '2026-12-02',
+        n_comentarios: 1, comentarios: [{ id: 1, autor: 'Motta', texto: 'Lo estamos probando.', fecha: '2026-12-02' }], ya_instalado: false }
+    ] }),
+    suggestions_propose: async () => ({ ok: true, id: 1 }),
+    suggestions_vote: async () => ({ ok: true }), suggestions_comment: async () => ({ ok: true }),
+    suggestions_state: async () => ({ ok: true }), suggestions_delete: async () => ({ ok: true }),
     play: async (ignoreMemory) => {
       if (!st.account.has_password) return { ok: false, error: 'need_account' };
       if (q.get('lowmem') === '1' && !ignoreMemory) return { ok: false, error: 'low_memory', free_gb: 9.4, need_gb: 18 };

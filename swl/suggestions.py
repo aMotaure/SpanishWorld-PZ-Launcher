@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import mimetypes
+import os
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlsplit
+
+MAX_RESPONSE = 2 * 1024 * 1024
+MAX_IMAGE = 300 * 1024
+IMAGE_HOSTS = {"images.steamusercontent.com", "steamuserimages-a.akamaihd.net", "shared.fastly.steamstatic.com"}
+
+
+class Client:
+    def __init__(self, base_url: str, username: str, pwd_hash: str, timeout: float = 6):
+        self.base_url, self.username, self._hash, self.timeout = base_url.rstrip("/"), username, pwd_hash, timeout
+
+    def _post(self, path: str, extra: dict | None = None):
+        parts = urlsplit(self.base_url)
+        if parts.scheme != "https" or not parts.netloc:
+            return None
+        body = {"username": self.username, "hash": self._hash}
+        body.update(extra or {})
+        req = urllib.request.Request(self.base_url + path, json.dumps(body, separators=(",", ":")).encode(), method="POST",
+                                     headers={"Content-Type": "application/json", "Accept": "application/json",
+                                              "User-Agent": "SpanishWorldLauncher"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as response:
+                raw = response.read(MAX_RESPONSE + 1)
+            if len(raw) > MAX_RESPONSE:
+                return None
+            value = json.loads(raw)
+            return value if isinstance(value, dict) else None
+        except Exception:
+            return None
+
+    def list(self): return self._post("/v1/mods/lista")
+    def propose(self, url): return self._post("/v1/mods/proponer", {"url": url})
+    def vote(self, mod_id, vote): return self._post("/v1/mods/votar", {"id": mod_id, "voto": vote})
+    def comment(self, mod_id, text): return self._post("/v1/mods/comentar", {"id": mod_id, "texto": text})
+    def state(self, mod_id, state, reason): return self._post("/v1/mods/estado", {"id": mod_id, "estado": state, "motivo": reason})
+    def delete(self, mod_id=None, comment_id=None):
+        return self._post("/v1/mods/borrar", {"id": mod_id} if mod_id is not None else {"comentario_id": comment_id})
+
+
+def preview_data_url(url: str, cache: Path | None = None) -> str | None:
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.hostname not in IMAGE_HOSTS:
+        return None
+    cache = cache or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SpanishWorldLauncher" / "miniaturas"
+    cache.mkdir(parents=True, exist_ok=True)
+    target = cache / hashlib.sha256(url.encode()).hexdigest()
+    try:
+        if target.is_file() and target.stat().st_size <= MAX_IMAGE:
+            raw = target.read_bytes(); mime = mimetypes.guess_type(parts.path)[0] or "image/jpeg"
+        else:
+            req = urllib.request.Request(url, headers={"User-Agent": "SpanishWorldLauncher"})
+            with urllib.request.urlopen(req, timeout=6) as response:
+                final_url = response.geturl()
+                if not isinstance(final_url, str) or urlsplit(final_url).hostname not in IMAGE_HOSTS:
+                    return None
+                raw = response.read(MAX_IMAGE + 1); mime = response.headers.get("Content-Type", "image/jpeg").split(";")[0]
+            if len(raw) > MAX_IMAGE or mime not in {"image/jpeg", "image/png", "image/webp"}: return None
+            target.write_bytes(raw)
+        return "data:" + mime + ";base64," + base64.b64encode(raw).decode("ascii")
+    except (OSError, ValueError):
+        return None
