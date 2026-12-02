@@ -704,6 +704,7 @@
 
   function topBanner(d) {
     const old = $('crash');
+    if (d.update && d.update.ready) { if (old) old.remove(); return; }
     const priorities = { critical: 3, warn: 2, info: 0 };
     const notices = activeNotices(d).map((notice, index) => ({ kind: 'notice', notice, index }));
     const choices = notices.slice();
@@ -755,7 +756,7 @@
     if (left <= 0 || (S.data.update && S.data.update.ready)) return;
     setTimeout(async () => {
       const u = await call('get_update');
-      if (u && u.ready) { S.data.update = u; updateBanner(S.data); return; }
+      if (u && u.ready) { S.data.update = u; updateBanner(S.data); topBanner(S.data); return; }
       watchUpdate(left - 1);
     }, 5000);
   }
@@ -780,7 +781,7 @@
     const d = S.data; if (!d) return;
     renderChrome();
     updateBanner(d);
-    if (!(d.update && d.update.ready)) topBanner(d);
+    topBanner(d);
     const v = $('view');
     const views = { home: viewHome, install: viewInstall, account: viewAccount, repair: viewRepair, support: viewSupport, server: viewServer };
     v.replaceChildren(views[S.view](d));
