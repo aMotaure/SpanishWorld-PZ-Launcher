@@ -36,6 +36,8 @@ DEFAULT_TIMINGS: dict[str, float] = {"boot": 8, "mods": 37, "scripts": 5, "cloth
 _RX = [(k, re.compile(p), pct) for k, p, pct in PHASES if p]
 START_TIMEOUT_S = 150
 MENU_GRACE_S = 40
+APPROVAL_LINE = "Waiting for Java mods approval"
+APPROVAL_WAIT_S = 15.0
 CONNECT_TIMEOUT_S = 120
 STEAM_STUCK_S = 45
 TOTAL_TIMEOUT_S = 20 * 60
@@ -174,6 +176,8 @@ class LaunchWatch:
         order = [k for k, _p, _pct in PHASES]
         booting_at = None
         last_alive = 0.0
+        approval_at = None
+        asking = False
         while True:
             now = time.time()
             if now - self._t0 > TOTAL_TIMEOUT_S:
@@ -192,7 +196,7 @@ class LaunchWatch:
             if pid and not hwnd:
                 hwnd = _window_of(pid)
             # El juego carga oculto hasta el relevo (se vuelve a ocultar si el juego la muestra).
-            if hwnd and user32 and user32.IsWindowVisible(hwnd):
+            if hwnd and user32 and not asking and user32.IsWindowVisible(hwnd):
                 user32.ShowWindow(hwnd, 0)  # SW_HIDE
                 self.hidden_hwnd = hwnd
             if pid and log_fh is None:
@@ -203,6 +207,7 @@ class LaunchWatch:
                     self._set(status="loading")
             if log_fh:
                 for line in log_fh.readlines():
+                    approval_at = time.time() if APPROVAL_LINE in line else None
                     with self._lock:
                         self.state["lines"] += 1
                     for key, rx, _pct in _RX:
@@ -211,6 +216,18 @@ class LaunchWatch:
                             self._phase_t[key] = time.time()
                             if key == "booting":
                                 booting_at = time.time()
+            # ZombieBuddy espera a que el jugador apruebe un jar: con la ventana oculta se quedaria colgado.
+            if approval_at and time.time() - approval_at > APPROVAL_WAIT_S:
+                if not asking:
+                    asking = True
+                    self.reveal(take_focus=True)
+                self._set(phase="approval", percent=self._percent(phase))
+                if self._force:
+                    self._handoff("forced", hwnd)
+                    return
+                time.sleep(0.3)
+                continue
+            asking = False
             self._set(phase=phase, percent=self._percent(phase))
             if phase == "connecting":
                 # No se da paso al juego hasta que confirma los mods con el servidor: si Steam no responde o la
