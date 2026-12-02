@@ -70,6 +70,7 @@ class Api:
         self._menu: tuple[list[str], list[str]] | None = None
         self._healthy = False
         self._fullscreen = False
+        self._user_full = False
         self._status = serverstatus.load_cache(self._cfg) if "status" in self._cfg else None
         self._status_source = "cache" if self._status is not None else "local"
         self._status_failure: str | None = None
@@ -617,7 +618,7 @@ class Api:
         if not self._window:
             return
         try:
-            if on != self._fullscreen:
+            if on != self._fullscreen and (on or not self._user_full):
                 self._window.toggle_fullscreen()
                 self._fullscreen = on
         except Exception:  # noqa: BLE001
@@ -780,6 +781,13 @@ class Api:
             account.save_settings(st)
             return {"path": path}
         return {"path": None, "error": "En esa carpeta no está Project Zomboid." if path else None}
+
+    def window_maximize(self) -> dict:
+        if self._window:
+            self._window.toggle_fullscreen()
+            self._fullscreen = not self._fullscreen
+            self._user_full = self._fullscreen
+        return {"ok": True, "full": self._fullscreen}
 
     def window_minimize(self) -> dict:
         if self._window:

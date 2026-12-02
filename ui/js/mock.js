@@ -161,6 +161,7 @@
     open_folder: async () => ({ ok: true }),
     open_url: async () => ({ ok: true }),
     choose_game_dir: async () => ({ path: null }),
+    window_maximize: () => ({ ok: true, full: false }),
     window_minimize: async () => ({ ok: true }),
     dismiss_crash: async () => { st.crashSeen = true; return { ok: true }; },
     get_update: async () => ({ ready: q.get('update') === '1', version: q.get('update') === '1' ? '1.1.5' : null }),

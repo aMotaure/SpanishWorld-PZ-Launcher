@@ -598,3 +598,16 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .community__body--map .srvmap { flex: 1; height: auto; min-height: 0; }
 .community__body > .panel { min-height: 100%; }
 
+.dos__two { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 10px; }
+.dos__block { padding: 8px 10px; border-radius: 10px; background: rgba(16, 9, 29, .9); border: 1px solid rgba(124, 37, 195, .7); }
+.dos__side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.radar { width: 100%; height: 246px; }
+.radar__sum { fill: var(--cyan); font: 700 9.5px "Outfit"; }
+.dos__sumline { text-align: center; font-size: 12px; color: var(--cyan); }
+.dos__weapon { font: 800 15px "Outfit"; }
+.dos__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.dos__group h4 { color: var(--cyan); }
+.dos .dos__bars { display: flex; flex-direction: column; gap: 3px; max-height: none; overflow: visible; }
+.dos .dos__bars div { grid-template-columns: 112px minmax(0, 1fr) 18px; }
+.dos__bars .is-zero { opacity: .45; }
+

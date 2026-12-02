@@ -150,7 +150,7 @@
   const SKILL_GROUPS = {
     combat: ['Axe', 'Blunt', 'SmallBlunt', 'LongBlade', 'SmallBlade', 'Spear', 'Maintenance'],
     firearm: ['Aiming', 'Reloading'],
-    physical: ['Fitness', 'Strength', 'Sprinting', 'Lightfoot', 'Nimble', 'Sneak'],
+    physical: ['Fitness', 'Strength', 'Sprinting', 'Lightfoot', 'Nimble', 'Sneak', 'Swimming'],
     crafting: ['Woodwork', 'Cooking', 'Electricity', 'Mechanics', 'MetalWelding', 'Tailoring', 'Blacksmith', 'Carving', 'Glassmaking', 'FlintKnapping', 'Masonry', 'Pottery'],
     farming: ['Farming', 'Husbandry', 'Butchering'],
     survival: ['Doctor', 'Fishing', 'Trapping', 'PlantScavenging', 'Tracking']
@@ -160,52 +160,63 @@
     if (Array.isArray(perks)) return perks.filter((x) => x && x.id).map((x) => [x.id, Number(x.lvl) || 0]);
     return Object.entries(perks || {}).map(([k, v]) => [k, Number(v) || 0]);
   }
+  const skillName = (id) => t('skill.' + id) === 'skill.' + id ? id : t('skill.' + id);
 
-  function radar(skills) {
-    const levels = new Map(skills);
+  function radar(levels) {
     const keys = Object.keys(SKILL_GROUPS);
     const ns = 'http://www.w3.org/2000/svg';
     const node = (tag, attrs) => { const el = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
-    const svg = node('svg', { viewBox: '0 0 260 200', class: 'radar' });
-    const point = (i, r) => [130 + Math.sin(i * 2 * Math.PI / keys.length) * r, 100 - Math.cos(i * 2 * Math.PI / keys.length) * r];
-    for (const r of [25, 50, 75]) svg.append(node('polygon', { class: 'radar__ring', points: keys.map((_, i) => point(i, r).join(',')).join(' ') }));
-    const shape = keys.map((key, i) => {
-      const ids = SKILL_GROUPS[key];
-      const ratio = ids.reduce((sum, id) => sum + (levels.get(id) || 0), 0) / (ids.length * 10);
-      return point(i, Math.max(3, Math.min(1, Math.sqrt(ratio)) * 75)).join(',');
-    }).join(' ');
-    svg.append(node('polygon', { class: 'radar__shape', points: shape }));
+    const svg = node('svg', { viewBox: '0 0 380 250', class: 'radar' });
+    const point = (i, r) => [190 + Math.sin(i * 2 * Math.PI / keys.length) * r, 125 - Math.cos(i * 2 * Math.PI / keys.length) * r];
+    for (const r of [22, 44, 66, 88]) svg.append(node('polygon', { class: 'radar__ring', points: keys.map((_, i) => point(i, r).join(',')).join(' ') }));
+    keys.forEach((_, i) => { const [x, y] = point(i, 88); svg.append(node('line', { class: 'radar__ring', x1: 190, y1: 125, x2: x, y2: y })); });
+    const total = (key) => SKILL_GROUPS[key].reduce((sum, id) => sum + (levels.get(id) || 0), 0);
+    svg.append(node('polygon', { class: 'radar__shape', points: keys.map((key, i) => point(i, Math.max(3, Math.min(1, total(key) / (SKILL_GROUPS[key].length * 10)) * 88)).join(',')).join(' ') }));
     keys.forEach((key, i) => {
-      const [x, y] = point(i, 90);
-      const label = node('text', { x, y: y + 3, class: 'radar__label', 'text-anchor': x > 140 ? 'start' : x < 120 ? 'end' : 'middle' });
+      const [x, y] = point(i, 104);
+      const anchor = x > 200 ? 'start' : x < 180 ? 'end' : 'middle';
+      const label = node('text', { x, y, class: 'radar__label', 'text-anchor': anchor });
       label.textContent = t('skill.group.' + key);
-      svg.append(label);
+      const sum = node('text', { x, y: y + 12, class: 'radar__sum', 'text-anchor': anchor });
+      sum.textContent = total(key) + ' / ' + SKILL_GROUPS[key].length * 10;
+      svg.append(label, sum);
     });
     return svg;
   }
 
   function dossier(f) {
+    const levels = new Map(skillList(f.perks));
+    const known = new Set(Object.values(SKILL_GROUPS).flat());
+    const others = [...levels.keys()].filter((id) => !known.has(id) && levels.get(id) > 0);
+    const totalLevels = [...levels.values()].reduce((a, b) => a + b, 0);
+    const maxed = [...levels.values()].filter((v) => v >= 10).length;
     const stat = (key, value) => {
       const pos = (f.puestos || {})[key];
-      return h('div', { class: 'dos__stat' }, h('span', { text: t('rank.' + key) }), h('b', { text: value }),
-        pos ? h('em', { text: t('dos.pos', { pos: pos.posicion, total: pos.total }) }) : null);
+      return h('div', { class: 'dos__stat' }, h('span', { text: t('rank.' + key) }), h('b', { text: value === undefined ? '—' : value }),
+        h('em', { text: pos ? t('dos.pos', { pos: pos.posicion, total: pos.total }) : t('dos.noData') }));
     };
-    const skills = skillList(f.perks).sort((a, b) => b[1] - a[1]);
+    const row = (id) => {
+      const level = levels.get(id) || 0;
+      const fill = h('i'); fill.style.width = (level * 10) + '%';
+      return h('div', { class: level ? '' : 'is-zero' }, h('span', { text: skillName(id) }), h('u', {}, fill), h('b', { text: level }));
+    };
+    const group = (key, ids) => h('section', { class: 'dos__group' }, h('h4', { text: t('skill.group.' + key) }),
+      h('div', { class: 'dos__bars' }, ids.map(row)));
     const block = (title, ...content) => h('section', { class: 'dos__block' }, h('h4', { text: title }), ...content);
-    const chips = (list) => list && list.length ? h('div', { class: 'dos__chips' }, list.map((x) => h('span', { text: x }))) : h('p', { class: 'note', text: t('community.empty') });
+    const chips = (list) => list && list.length ? h('div', { class: 'dos__chips' }, list.map((x) => h('span', { text: x }))) : h('p', { class: 'note', text: t('dos.later') });
     const head = [f.titulo, f.profesion, f.faccion].filter(Boolean).join(' · ');
     return h('div', { class: 'dos' },
       h('div', { class: 'dos__head' }, h('h3', { text: f.jugador }), head ? h('p', { text: head }) : null,
         f.descripcion ? h('p', { class: 'note', text: f.descripcion }) : null),
-      h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].filter((k) => f[k] !== undefined).map((k) => stat(k, f[k]))),
-      skills.length ? h('div', { class: 'dos__skills' }, block(t('dos.profile'), radar(skills)),
-        block(t('dos.skills'), h('div', { class: 'dos__bars' }, skills.map(([id, level]) => {
-          const fill = h('i'); fill.style.width = (level * 10) + '%';
-          return h('div', {}, h('span', { text: t('skill.' + id) === 'skill.' + id ? id : t('skill.' + id) }), h('u', {}, fill), h('b', { text: level }));
-        })))) : null,
-      f.arma_favorita ? block(t('dos.weapon'), h('p', { text: t('dos.weaponLine', { name: f.arma_favorita.nombre, kills: f.arma_favorita.bajas }) })) : null,
-      f.profesion !== undefined ? block(t('dos.traits'), chips(f.rasgos)) : null,
-      f.profesion !== undefined ? block(t('dos.clothes'), chips(f.ropa)) : null);
+      h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].map((k) => stat(k, f[k]))),
+      h('div', { class: 'dos__two' },
+        block(t('dos.profile'), radar(levels), h('p', { class: 'dos__sumline', text: t('dos.totals', { levels: totalLevels, maxed }) })),
+        h('div', { class: 'dos__side' },
+          block(t('dos.weapon'), f.arma_favorita ? h('p', { class: 'dos__weapon', text: t('dos.weaponLine', { name: f.arma_favorita.nombre, kills: f.arma_favorita.bajas }) }) : h('p', { class: 'note', text: t('dos.later') })),
+          block(t('dos.traits'), chips(f.rasgos)),
+          block(t('dos.clothes'), chips(f.ropa)))),
+      block(t('dos.skills'), h('div', { class: 'dos__groups' }, Object.entries(SKILL_GROUPS).map(([key, ids]) => group(key, ids)),
+        others.length ? group('other', others) : null)));
   }
 
   function viewProfile() {
@@ -993,6 +1004,8 @@
     $('btn-music').addEventListener('click', () => window.FX.music.toggle());
     window.FX.music.onchange = renderChrome;
     $('btn-min').addEventListener('click', () => call('window_minimize'));
+    $('btn-max').addEventListener('click', () => call('window_maximize'));
+    window.addEventListener('keydown', (e) => { if (e.key === 'F11') { e.preventDefault(); call('window_maximize'); } });
     $('btn-close').addEventListener('click', () => call('window_close'));
     document.addEventListener('pointerdown', () => window.FX.music.start(), { once: true });
     for (const ev of ['dragover', 'drop']) document.addEventListener(ev, (e) => e.preventDefault());
