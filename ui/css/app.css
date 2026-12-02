@@ -575,3 +575,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .dos__chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .dos__chips span { padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(43, 241, 254, .4); font-size: 11.5px; }
 
+
+.community .community-grid { grid-auto-rows: 232px; align-content: start; }
+.community-grid .panel { display: flex; flex-direction: column; overflow: hidden; }
+.community-grid .panel__body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--vio2) transparent; }
+.community, .community-grid, .rules, .dos__bars { scrollbar-width: thin; scrollbar-color: var(--vio2) transparent; }
