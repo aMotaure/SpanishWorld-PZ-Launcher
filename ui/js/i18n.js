@@ -198,7 +198,7 @@ window.I18N = {
 };
 
 Object.assign(window.I18N.es, {
-  'nav.community': 'Comunidad', 'community.ranking': 'Clasificación', 'community.profile': 'Mi ficha', 'community.empty': 'Todavía no hay datos.', 'community.rules': 'Normas', 'community.suggestions': 'Sugerencias', 'community.search': 'Buscar',
+  'nav.community': 'Comunidad', 'community.ranking': 'Clasificación', 'community.profile': 'Mi ficha', 'community.empty': 'Todavía no hay datos.', 'community.map': 'Mapa', 'community.mapHint': 'Rueda del ratón para acercar; arrastra para moverte.', 'community.rules': 'Normas', 'community.suggestions': 'Sugerencias', 'community.search': 'Buscar',
   'rank.zombis': 'Zombis', 'rank.horas_sobrevividas': 'Horas sobrevividas', 'rank.muertes': 'Muertes', 'rank.distancia_km': 'Distancia (km)', 'rank.tiempo_jugado_horas': 'Tiempo jugado (h)', 'rank.you': 'Tu posición: #{pos} · {value}',
   'profile.show': 'Mostrar mi ficha', 'profile.hide': 'Ocultar mi ficha', 'profile.profile_hidden': 'Esta ficha es privada.', 'profile.player_not_found': 'Jugador no encontrado.',
   'nav.suggestions': 'Sugerencias', 'mods.title': 'Sugerencias de mods', 'mods.sub': 'La comunidad decide qué estudiar para el servidor',
@@ -211,7 +211,7 @@ Object.assign(window.I18N.es, {
   'mods.state.all': 'Todos los estados', 'mods.top': 'Top', 'mods.new': 'Nuevas'
 });
 Object.assign(window.I18N.en, {
-  'nav.community': 'Community', 'community.ranking': 'Leaderboard', 'community.profile': 'My profile', 'community.empty': 'No data yet.', 'community.rules': 'Rules', 'community.suggestions': 'Suggestions', 'community.search': 'Search',
+  'nav.community': 'Community', 'community.ranking': 'Leaderboard', 'community.profile': 'My profile', 'community.empty': 'No data yet.', 'community.map': 'Map', 'community.mapHint': 'Mouse wheel to zoom; drag to move.', 'community.rules': 'Rules', 'community.suggestions': 'Suggestions', 'community.search': 'Search',
   'rank.zombis': 'Zombies', 'rank.horas_sobrevividas': 'Hours survived', 'rank.muertes': 'Deaths', 'rank.distancia_km': 'Distance (km)', 'rank.tiempo_jugado_horas': 'Play time (h)', 'rank.you': 'Your position: #{pos} · {value}',
   'profile.show': 'Show my profile', 'profile.hide': 'Hide my profile', 'profile.profile_hidden': 'This profile is private.', 'profile.player_not_found': 'Player not found.',
   'nav.suggestions': 'Suggestions', 'mods.title': 'Mod suggestions', 'mods.sub': 'The community decides what the server team should review',

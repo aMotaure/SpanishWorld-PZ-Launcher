@@ -116,6 +116,7 @@
   }
 
   async function loadCommunity() {
+    if (S.communitySection === 'map') { render(); return; }
     if (S.communitySection === 'ranking') S.ranking = await call('community_ranking');
     else if (S.communitySection === 'profile') S.profile = await call('community_profile', '');
     else if (S.communitySection === 'rules') S.rules = await call('community_rules');
@@ -133,7 +134,7 @@
   function comEmpty(text) { return h('div', { class: 'com-empty' }, h('img', { src: 'assets/com_vacio.webp', alt: '' }), h('p', { class: 'note', text })); }
 
   function communityNav() {
-    const items = [['ranking','community.ranking'], ['profile','community.profile'], ['rules','community.rules'], ['suggestions','community.suggestions']];
+    const items = [['map','community.map'], ['ranking','community.ranking'], ['profile','community.profile'], ['rules','community.rules'], ['suggestions','community.suggestions']];
     return h('div', { class: 'mods__filters' }, items.map(([key,label]) => h('button', { type: 'button', class: S.communitySection === key ? 'is-on' : '', text: t(label), on: { click: () => { S.communitySection = key; loadCommunity(); } } })));
   }
 
@@ -169,9 +170,30 @@
     return panel('', 'shield', t('community.rules'), '', box);
   }
 
+  function viewMap() {
+    const img = h('img', { class: 'srvmap__img', src: 'assets/mapa_servidor.webp', alt: t('community.map'), draggable: 'false' });
+    const box = h('div', { class: 'srvmap' }, img);
+    let zoom = 1, drag = null;
+    const setZoom = (next, cx, cy) => {
+      next = Math.min(6, Math.max(1, next));
+      const x = cx === undefined ? box.clientWidth / 2 : cx, y = cy === undefined ? box.clientHeight / 2 : cy;
+      const fx = (box.scrollLeft + x) / zoom, fy = (box.scrollTop + y) / zoom;
+      zoom = next; img.style.width = (100 * zoom) + '%';
+      box.scrollLeft = fx * zoom - x; box.scrollTop = fy * zoom - y;
+    };
+    box.addEventListener('wheel', (e) => { e.preventDefault(); const r = box.getBoundingClientRect(); setZoom(zoom * (e.deltaY < 0 ? 1.25 : 0.8), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    box.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY, box.scrollLeft, box.scrollTop]; box.setPointerCapture(e.pointerId); });
+    box.addEventListener('pointermove', (e) => { if (drag) { box.scrollLeft = drag[2] - (e.clientX - drag[0]); box.scrollTop = drag[3] - (e.clientY - drag[1]); } });
+    box.addEventListener('pointerup', () => { drag = null; });
+    return h('div', { class: 'srvmap-wrap' }, box, h('div', { class: 'srvmap__tools' },
+      h('button', { type: 'button', text: '+', on: { click: () => setZoom(zoom * 1.4) } }),
+      h('button', { type: 'button', text: '−', on: { click: () => setZoom(zoom / 1.4) } })),
+      h('p', { class: 'note', text: t('community.mapHint') }));
+  }
+
   function viewCommunity() {
-    let body = S.communitySection === 'ranking' ? viewRanking() : S.communitySection === 'profile' ? viewProfile() : S.communitySection === 'rules' ? viewRules() : viewSuggestions();
-    return h('div', { class: 'community' }, comHead(S.communitySection), communityNav(), body);
+    let body = S.communitySection === 'map' ? viewMap() : S.communitySection === 'ranking' ? viewRanking() : S.communitySection === 'profile' ? viewProfile() : S.communitySection === 'rules' ? viewRules() : viewSuggestions();
+    return h('div', { class: 'community' }, S.communitySection === 'map' ? null : comHead(S.communitySection), communityNav(), body);
   }
 
   async function loadSuggestions(andRender = true) { S.suggestions = await call('suggestions_list'); if (andRender) render(); }

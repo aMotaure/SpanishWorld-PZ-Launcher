@@ -548,3 +548,10 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .com-avatar { position: relative; width: 104px; height: 104px; flex: none; }
 .com-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; }
 .com-avatar span { position: absolute; inset: 0; display: grid; place-items: center; font: 800 40px "Outfit"; color: var(--cyan); }
+.srvmap-wrap { position: relative; display: flex; flex-direction: column; gap: 5px; }
+.srvmap { height: 420px; overflow: auto; border-radius: 10px; border: 1px solid rgba(43, 241, 254, .45); background: #030812; cursor: grab; touch-action: none; scrollbar-width: none; }
+.srvmap:active { cursor: grabbing; }
+.srvmap__img { width: 100%; display: block; user-select: none; }
+.srvmap__tools { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 5px; }
+.srvmap__tools button { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--cyan); background: rgba(5, 5, 14, .85); color: var(--txt); font: 700 18px "Outfit"; cursor: pointer; }
+
