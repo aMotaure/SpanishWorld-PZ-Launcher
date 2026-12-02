@@ -374,11 +374,21 @@ class Api:
         cfg = self._cfg.get("account_check")
         if not cfg:
             return None
+        if cfg.get("from_status") is True:
+            max_age = int(self._cfg.get("status", {}).get("max_age_s", 0))
+            if self._status is None or self._status.age_s > max_age:
+                return None
+            base_url = self._status.data.get("account_url")
+            if not base_url:
+                return None
+            url = base_url + "/v1/cuenta"
+        else:
+            url = cfg["url"]
         st = account.load_settings()
         pwd_hash = account.get_pwd_hash(st)
         if not (st.get("username") and pwd_hash):
             return None
-        result = accountcheck.check(cfg["url"], st["username"], pwd_hash)
+        result = accountcheck.check(url, st["username"], pwd_hash)
         self._account_check = result
         return result
 

@@ -117,6 +117,15 @@ class SignedStatusTest(unittest.TestCase):
         bad["notices"][0]["title"] = "mal\x01"
         with self.assertRaises(ValueError):
             serverstatus.parse(self.envelope(bad), self.cfg)
+
+    def test_account_url_opcional_estricta_se_ignora_si_es_invalida(self) -> None:
+        good = status_payload(account_url="https://abc-123.trycloudflare.com")
+        self.assertEqual(serverstatus.parse(self.envelope(good), self.cfg).data["account_url"],
+                         "https://abc-123.trycloudflare.com")
+        for invalid in ("http://abc.trycloudflare.com", "https://ABC.trycloudflare.com",
+                        "https://abc.trycloudflare.com/ruta", "https://abc.example.com"):
+            parsed = serverstatus.parse(self.envelope(status_payload(account_url=invalid)), self.cfg)
+            self.assertNotIn("account_url", parsed.data)
         bad = status_payload()
         bad["notices"][0]["link"] = "evil"
         with self.assertRaises(ValueError):

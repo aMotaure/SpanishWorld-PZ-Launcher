@@ -58,8 +58,17 @@ class AccountCheckTest(unittest.TestCase):
                                 "launch_arg": "-agentlib:zbNative"}, "sequence": 1, "order_rules": {}}
         config.validate(base)
         config.validate({**base, "account_check": {"url": "https://auth.example.test/v1/cuenta"}})
+        config.validate({**base, "account_check": {"from_status": True}})
         with self.assertRaises(config.ConfigError):
             config.validate({**base, "account_check": {"url": "http://auth.example.test/v1/cuenta"}})
+        for invalid in ({"from_status": False}, {"from_status": True, "url": "https://auth.example/v1/cuenta"}):
+            with self.assertRaises(config.ConfigError):
+                config.validate({**base, "account_check": invalid})
+
+    def test_429_es_no_concluyente(self) -> None:
+        error = urllib.error.HTTPError("https://example.test/v1/cuenta", 429, "limit", {}, None)
+        with mock.patch.object(accountcheck.urllib.request, "urlopen", side_effect=error):
+            self.assertIsNone(accountcheck.check("https://example.test/v1/cuenta", "Motta", "secreto"))
 
 
 if __name__ == "__main__":

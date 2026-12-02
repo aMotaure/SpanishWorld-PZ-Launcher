@@ -94,6 +94,21 @@ class PlayStatusTest(unittest.TestCase):
         with mock.patch.object(accountcheck, "check", return_value={"result": "ok", "hours": 3.0}):
             self.assertEqual(api.check_account(), {"result": "ok", "hours": 3.0})
 
+    @mock.patch.object(app.account, "load_settings", return_value={"username": "Motta"})
+    @mock.patch.object(app.account, "get_pwd_hash", return_value="hash")
+    def test_check_account_desde_estado_solo_si_sigue_vigente(self, _hash, _settings) -> None:
+        data = payload()
+        data["account_url"] = "https://abc.trycloudflare.com"
+        api = api_with_status(data)
+        api._cfg["account_check"] = {"from_status": True}
+        with mock.patch.object(accountcheck, "check", return_value={"result": "ok", "hours": 3.0}) as checking:
+            self.assertEqual(api.check_account(), {"result": "ok", "hours": 3.0})
+        checking.assert_called_once_with("https://abc.trycloudflare.com/v1/cuenta", "Motta", "hash")
+        api._status.data["issued_at"] = "2020-01-01T00:00:00Z"
+        with mock.patch.object(accountcheck, "check") as checking:
+            self.assertIsNone(api.check_account())
+            checking.assert_not_called()
+
 
 class StatusRefreshTest(unittest.TestCase):
     def test_log_is_inside_test_localappdata(self) -> None:

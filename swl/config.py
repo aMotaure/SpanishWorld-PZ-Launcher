@@ -91,10 +91,13 @@ def validate(cfg: dict) -> None:
              all(isinstance(h, int) and 0 <= h <= 23 for h in hours), "status.schedule.hours")
     if "account_check" in cfg:
         account_check = cfg["account_check"]
-        need(isinstance(account_check, dict) and set(account_check) == {"url"}, "account_check")
-        url = account_check.get("url")
-        need(isinstance(url, str) and re.fullmatch(r"https://[A-Za-z0-9.-]+(?::\d+)?/[A-Za-z0-9/_-]+", url)
-             is not None, "account_check.url")
+        need(isinstance(account_check, dict), "account_check")
+        if set(account_check) == {"url"}:
+            url = account_check.get("url")
+            need(isinstance(url, str) and re.fullmatch(r"https://[A-Za-z0-9.-]+(?::\d+)?/[A-Za-z0-9/_-]+", url)
+                 is not None, "account_check.url")
+        else:
+            need(account_check == {"from_status": True}, "account_check")
 
 
 def _parse_signed(data: bytes, sig: str, origin: str) -> dict:

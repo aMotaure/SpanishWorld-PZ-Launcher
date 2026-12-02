@@ -6,6 +6,7 @@ import calendar
 import datetime as dt
 import json
 import os
+import re
 import tempfile
 import urllib.request
 from dataclasses import dataclass
@@ -136,6 +137,10 @@ def _validate_payload(data: object, links: dict) -> dict:
         link = notice.get("link")
         if link is not None and link not in links:
             raise ValueError("notice.link invalido")
+    account_url = data.get("account_url")
+    if account_url is not None and (not isinstance(account_url, str) or
+                                    re.fullmatch(r"https://[a-z0-9-]+\.trycloudflare\.com", account_url) is None):
+        data.pop("account_url", None)
     return data
 
 
