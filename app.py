@@ -457,23 +457,38 @@ class Api:
     def community_online(self):
         client = self._suggestions_client(); return client.online() if client else {"error": "no_account"}
 
+    def _server_jars(self) -> list[approvals.JarEntry]:
+        libs = steam.get_libraries(steam.get_steam_path())
+        ids = collection.items(self._cfg["collection_id"])
+        dirs = {w: s.path for w, s in steam.workshop_status(libs, ids).items() if s.path}
+        return approvals.collect_jars(dirs, set(self._cfg["zombiebuddy"]["workshop_ids"]))
+
+    def _jar_cards(self, jars: list[approvals.JarEntry]) -> list[dict]:
+        self._pending_jars = {j.jar_hash: j for j in jars}
+        known = approvals.decisions()
+        allow = self._cfg.get("approved_jars", {})
+        out = [dict(approvals.info(j), verified=approvals.allowlisted(j, allow), current=known.get((j.mod_id, j.jar_hash)))
+               for j in jars]
+        self._news_urls.update(i["url"] for i in out)
+        return out
+
     def _jars_to_ask(self) -> list[dict]:
-        """Aprueba los jar verificados y devuelve los que el jugador tiene que decidir. Ante cualquier fallo, nada."""
+        """Los jar sobre los que el jugador aun no ha decidido. Ante un fallo, nada: preguntara ZombieBuddy."""
         try:
-            libs = steam.get_libraries(steam.get_steam_path())
-            ids = collection.items(self._cfg["collection_id"])
-            dirs = {w: s.path for w, s in steam.workshop_status(libs, ids).items() if s.path}
-            jars = approvals.collect_jars(dirs, set(self._cfg["zombiebuddy"]["workshop_ids"]))
-            plan = approvals.plan(jars, self._cfg.get("approved_jars", {}))
-            approvals.apply(plan, BackupSession(), flip_denied=False)
-            pending = approvals.undecided(plan)
-            self._pending_jars = {j.jar_hash: j for j in pending}
-            out = [approvals.info(j) for j in pending]
-            self._news_urls.update(i["url"] for i in out)
-            return out
+            return self._jar_cards(approvals.undecided(self._server_jars()))
         except Exception:  # noqa: BLE001
             write_log("jars: " + traceback.format_exc())
             return []
+
+    def review_jars(self) -> dict:
+        """Vuelve a preguntar todos los jar, tambien los denegados."""
+        try:
+            jars = self._server_jars()
+            forgotten = approvals.forget_denied(jars, BackupSession())
+            return {"ok": True, "jars": self._jar_cards(jars), "forgotten": forgotten}
+        except Exception as exc:  # noqa: BLE001
+            write_log("review_jars: " + traceback.format_exc())
+            return {"ok": False, "error": str(exc)}
 
     def decide_jar(self, jar_hash: str, allow: bool) -> dict:
         jar = self._pending_jars.get(str(jar_hash))

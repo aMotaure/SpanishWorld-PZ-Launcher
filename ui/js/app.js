@@ -476,6 +476,8 @@
           jars.length > 1 ? h('p', { class: 'jarask__count', text: t('jar.count', { n: index + 1, total: jars.length }) }) : null,
           h('p', { class: 'jarask__name', text: j.name }),
           h('p', { class: 'jarask__meta', text: [j.author, j.file, t('jar.changed', { when: new Date(j.changed * 1000).toLocaleString(S.lang === 'es' ? 'es-ES' : 'en-GB') })].filter(Boolean).join(' · ') }),
+          h('p', { class: 'jarask__tag' + (j.verified ? ' is-ok' : ''), text: t(j.verified ? 'jar.verified' : 'jar.unverified') }),
+          j.current === true || j.current === false ? h('p', { class: 'jarask__meta', text: t(j.current ? 'jar.nowAllowed' : 'jar.nowDenied') }) : null,
           h('p', { class: 'jarask__warn', text: t('jar.warn') }),
           h('button', { class: 'jarask__link', type: 'button', text: t('jar.page'), on: { click: () => call('open_url', j.url) } }),
           h('div', { class: 'jarask__btns' },
@@ -486,6 +488,14 @@
       paint();
       document.body.append(box);
     });
+  }
+
+  async function reviewJars() {
+    const r = await call('review_jars');
+    if (!r || !r.ok) { toast((r && r.error) || t('err.generic'), 'bad'); return; }
+    if (r.forgotten) toast(t('jar.forgotten', { n: r.forgotten }), 'info');
+    if (!r.jars.length) { toast(t('jar.none'), 'info'); return; }
+    if (await askJars(r.jars)) toast(t('jar.saved'), 'ok');
   }
 
   async function doPlay() {
@@ -845,7 +855,8 @@
             h('span', { class: 'pill pill--error' }, ico('alert'), h('span', { text: t('rep.error', { n: count('error') }) })))
             : null),
         r && r.running ? h('div', { class: 'scanner' }, h('span')) :
-          hexButton(t(r ? 'rep.again' : 'rep.run'), 'refresh', startRepair, { small: true })));
+          h('div', { class: 'rephead__btns' }, hexButton(t(r ? 'rep.again' : 'rep.run'), 'refresh', startRepair, { small: true }),
+            ghostButton(t('jar.review'), 'shield', reviewJars))));
     const list = h('div', { class: 'replist' }, items.map((x) => h('div', { class: 'repitem repitem--' + x.status },
       ico(x.status === 'ok' ? 'checkCircle' : x.status === 'fixed' ? 'refresh' : 'alert', 'repitem__ico'),
       h('div', { class: 'repitem__txt' }, h('b', { text: x.check }), h('span', { title: x.detail, text: x.detail })))));

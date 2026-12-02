@@ -50,11 +50,10 @@ def status() -> int:
 
     dirs = {w: it.path for w, it in ws.items() if it.path}
     jars = approvals.collect_jars(dirs, set(cfg["zombiebuddy"]["workshop_ids"]))
-    ap = approvals.plan(jars, cfg.get("approved_jars", {}))
-    print(f"Aprobaciones ZB: {len(jars)} jar | ya aprobados {ap.already} | faltan {len(ap.to_add)}"
-          f" | denegados {len(ap.denied)}")
-    for j in ap.to_add:
-        print(f"  falta: {j.mod_id} ({j.workshop_id})")
+    pending = approvals.undecided(jars)
+    print(f"Mods Java: {len(jars)} jar | denegados {len(approvals.denied(jars))} | por decidir {len(pending)}")
+    for j in pending:
+        print(f"  por decidir: {j.mod_id} ({j.workshop_id})")
 
     if cfg["server_mods"]:
         print(f"default.txt coincide con el servidor: {modorder.matches(cfg['server_mods'])}")

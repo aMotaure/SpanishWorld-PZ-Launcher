@@ -111,24 +111,16 @@ class Tree(unittest.TestCase):
         jars = approvals.collect_jars(dirs, {"3619862853"})
         self.assertEqual([j.mod_id for j in jars], ["Foo", "Bar"])
         path = os.path.join(self.tmp.name, "zb", "mod_approvals.json")
-        allow = {j.mod_id: {"workshop_id": j.workshop_id, "sha256": [j.jar_hash]} for j in jars}
-        bad = approvals.plan(jars, {"Foo": allow["Foo"]}, path)
-        self.assertEqual([j.mod_id for j in bad.unverified], ["Bar"])
-        self.assertEqual([j.mod_id for j in bad.to_add], ["Foo"])
-        p = approvals.plan(jars, allow, path)
-        self.assertEqual(len(p.to_add), 2)
-        self.assertEqual(approvals.apply(p, self.bk, False, path), 2)
-        p2 = approvals.plan(jars, allow, path)
-        self.assertEqual((len(p2.to_add), p2.already), (0, 2))
+        self.assertEqual(approvals.undecided(jars, path), jars)
+        approvals.decide(jars[0], True, self.bk, path)
+        approvals.decide(jars[1], False, self.bk, path)
+        self.assertEqual(approvals.undecided(jars, path), [])
+        self.assertEqual(approvals.denied(jars, path), [jars[1]])
+        self.assertEqual(approvals.forget_denied(jars, self.bk, path), 0)
+        self.assertEqual(approvals.forget_denied(jars[:1], self.bk, path), 1)
+        self.assertEqual(approvals.undecided(jars, path), [jars[1]])
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        data["mods"][0]["decision"] = False
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        p3 = approvals.plan(jars, allow, path)
-        self.assertEqual(len(p3.denied), 1)
-        self.assertEqual(approvals.apply(p3, self.bk, True, path), 1)
-        self.assertEqual(approvals.plan(jars, allow, path).already, 2)
         self.assertEqual(data["formatVersion"], 2)
         self.assertIsInstance(data["mods"][0]["workshop_id"], int)
 

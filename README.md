@@ -28,7 +28,7 @@
 | 🧟 **ZombieBuddy** | Lo instala igual que su instalador oficial, a partir de la copia del Workshop, que Steam mantiene siempre al día. |
 | 🧠 **Memoria RAM** | Mira tu equipo (procesador, gráfica y RAM) y le da al juego la memoria justa. |
 | 📦 **Mods del servidor** | Abre la colección de Steam, espera a que se descargue todo y deja los mods en el orden del servidor, sin borrar los tuyos. |
-| ✅ **Mods Java** | Aprueba en ZombieBuddy los mods Java verificados de la colección, para que no te pregunte nada. |
+| ✅ **Mods Java** | Antes de abrir el juego te enseña cada mod Java nuevo y tú decides: **Permitir y recordar** o **No permitir**. Ninguno se aprueba solo. En **Reparar** puedes volver a decidir. |
 | 🛠️ **Reparar** | Revisa tu instalación, arregla lo que falle y te dice qué pasaba. |
 | 📨 **Soporte** | Prepara con un clic los archivos que nos tienes que pasar por Discord si algo falla. |
 | 🌍 **Servidor** | Estado en directo (en línea y jugadores) y la historia de Spanish World con sus imágenes. |
@@ -146,7 +146,7 @@ La historia de Spanish World con las imágenes del servidor. **Arrastra la image
 
 **¿Puedo cambiar la RAM?** Sí, en **Opciones avanzadas**. Viene marcada (★) la recomendada para tu equipo.
 
-**¿Por qué me vuelve a preguntar ZombieBuddy por un mod?** Porque ese mod se ha actualizado y el equipo aún no ha validado la versión nueva. «Reparar» te dice cuál es. Si dudas, pregunta en Discord antes de aceptar.
+**¿Por qué me vuelve a preguntar por un mod Java?** Porque ese mod se ha actualizado. La ventana te dice si Spanish World ha revisado esa versión. Si denegaste uno sin querer: **Reparar** → **Revisar permisos Java**.
 
 **¿Mi juego está en otro disco?** El launcher lo encuentra solo en cualquier biblioteca de Steam. Si no, lo eliges a mano en Opciones avanzadas.
 
@@ -194,7 +194,7 @@ python tools\orden.py --mods <fichero>    # orden de carga calculado para AMP (m
 - installs ZombieBuddy from its Workshop copy;
 - tunes the game's RAM to your PC;
 - opens the server collection and waits for Steam to download it;
-- sets the server mod order (keeping your own mods) and pre-approves the verified Java mods in ZombieBuddy;
+- sets the server mod order (keeping your own mods) and asks you to allow or deny each Java mod (none is approved automatically);
 - **joins the server directly** with your account when you press PLAY.
 
 It also includes Repair, Support files and a Server tab with live status and the server's lore. It never asks for your Steam account and backs up every file before changing it.

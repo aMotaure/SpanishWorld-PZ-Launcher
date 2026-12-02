@@ -15,7 +15,7 @@ _EXACT: dict[str, str] = {
         "The server has not loaded the new mod version yet.",
     "Juego": "Game", "Juego cerrado": "Game closed", "Mods de la colección": "Collection mods",
     "ZombieBuddy": "ZombieBuddy", "Memoria RAM": "RAM", "Opciones de lanzamiento de Steam": "Steam launch options",
-    "Aprobaciones de ZombieBuddy": "ZombieBuddy approvals", "Mods Java sin verificar": "Unverified Java mods",
+    "Mods Java": "Java mods",
     "Orden de mods": "Mod order", "Cuenta": "Account", "Espacio en disco": "Disk space",
     "Última partida": "Last session",
     "Cierra Project Zomboid y vuelve a pulsar Reparar.": "Close Project Zomboid and press Repair again.",
@@ -85,6 +85,10 @@ _PHRASES: list[tuple[str, str]] = [
 _PHRASE_HINTS = ("necesita ", "incompatible con", "es para el juego", "Reglas de orden", "no están en tu PC", "ficheros que traen")
 
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [(re.compile(p), r) for p, r in [
+    (r"^Has denegado (\d+) mods Java \((.*)\)\. Pulsa 'Revisar permisos Java' para volver a decidir\.$",
+     r"You denied \1 Java mods (\2). Press 'Review Java permissions' to decide again."),
+    (r"^(\d+) mods Java por decidir: te preguntamos al pulsar Jugar\.$", r"\1 Java mods to decide: we will ask when you press Play."),
+    (r"^(\d+) mods Java permitidos\.$", r"\1 Java mods allowed."),
     (r"^Faltan o se están actualizando (\d+) mods\. Se ha abierto la colección: pulsa 'Suscribirse a todo' y "
      r"espera a que Steam termine\.$",
      r"\1 mods are missing or updating. The collection has been opened: press 'Subscribe to all' and wait for "
@@ -97,7 +101,6 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [(re.compile(p), r) for p, r in [
      "You have memory set in Steam's launch options and it overrides the launcher. In Steam: Project Zomboid > "
      "Properties > Launch options, and delete anything with -Xms or -Xmx."),
     (r"^(\d+) aprobadas y (\d+) que habías denegado, corregidas\.$", r"\1 approved and \2 you had denied, fixed."),
-    (r"^(\d+) mods Java aprobados\.$", r"\1 Java mods approved."),
     (r"^(\d+) mods Java han cambiado y aún no los ha validado el equipo de Spanish World \((.*)\)\. .*$",
      r"\1 Java mods have changed and the Spanish World team has not validated them yet (\2). They are not "
      r"approved automatically: ZombieBuddy will ask you when the game starts. If in doubt, ask on Discord first."),

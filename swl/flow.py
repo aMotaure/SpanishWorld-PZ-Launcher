@@ -2,7 +2,7 @@
 
 1 comprobaciones -> 2 coleccion (suscribirse y esperar) -> 3 ZombieBuddy (copiar del
 Workshop + parchear) -> 4 RAM (despues de ZB para no pisar su -agentlib) ->
-5 aprobaciones ZB (necesitan los jar bajados) -> 6 default.txt -> 7 cuenta -> 8 verificacion.
+5 mods Java pendientes de decidir -> 6 default.txt -> 7 cuenta -> 8 verificacion.
 Si un paso falla se restauran todas las copias de seguridad de la ejecucion.
 """
 
@@ -20,7 +20,7 @@ STEPS: list[tuple[str, str]] = [
     ("collection", "Mods de la colección"),
     ("zombiebuddy", "ZombieBuddy"),
     ("ram", "Memoria RAM"),
-    ("approvals", "Aprobaciones de ZombieBuddy"),
+    ("approvals", "Mods Java"),
     ("modorder", "Orden de mods"),
     ("account", "Cuenta del servidor"),
     ("verify", "Verificacion final"),
@@ -109,13 +109,8 @@ def _approvals(ctx: Context, bk: BackupSession) -> None:
     status = steam.workshop_status(ctx.libs, ctx.ids)
     dirs = {w: s.path for w, s in status.items() if s.path}
     jars = approvals.collect_jars(dirs, set(ctx.cfg["zombiebuddy"]["workshop_ids"]))
-    p = approvals.plan(jars, ctx.cfg.get("approved_jars", {}))
-    n = approvals.apply(p, bk, flip_denied=False)
-    msg = f"aprobaciones: {n} nuevas, {p.already} ya estaban"
-    if p.unverified:
-        msg += (f"; {len(p.unverified)} sin verificar (" + ", ".join(j.mod_id for j in p.unverified[:5])
-                + "): ZombieBuddy te preguntara al abrir el juego")
-    ctx.log.append(msg)
+    pending = approvals.undecided(jars)
+    ctx.log.append(f"mods Java: {len(jars)}" + (f", {len(pending)} por decidir (te preguntamos al pulsar Jugar)" if pending else ""))
 
 
 def _modorder(ctx: Context, bk: BackupSession) -> None:

@@ -156,18 +156,16 @@ def run(cfg: dict, xms_gb: int | None, xmx_gb: int | None,
     if ws:
         dirs = {w: s.path for w, s in ws.items() if s.path}
         jars = approvals.collect_jars(dirs, set(cfg["zombiebuddy"]["workshop_ids"]))
-        p = approvals.plan(jars, cfg.get("approved_jars", {}))
-        n = approvals.apply(p, bk, flip_denied=True)
-        if n:
-            add("Aprobaciones de ZombieBuddy", "fixed",
-                f"{len(p.to_add)} aprobadas y {len(p.denied)} que habías denegado, corregidas.")
+        blocked = approvals.denied(jars)
+        pending = approvals.undecided(jars)
+        if blocked:
+            add("Mods Java", "error",
+                f"Has denegado {len(blocked)} mods Java ({', '.join(j.mod_id for j in blocked[:4])}). "
+                "Pulsa 'Revisar permisos Java' para volver a decidir.")
+        elif pending:
+            add("Mods Java", "ok", f"{len(pending)} mods Java por decidir: te preguntamos al pulsar Jugar.")
         else:
-            add("Aprobaciones de ZombieBuddy", "ok", f"{p.already} mods Java aprobados.")
-        if p.unverified:
-            add("Mods Java sin verificar", "error",
-                f"{len(p.unverified)} mods Java han cambiado y aún no los ha validado el equipo de "
-                f"Spanish World ({', '.join(j.mod_id for j in p.unverified[:4])}). No se aprueban solos: "
-                "ZombieBuddy te preguntará al abrir el juego. Si dudas, pregunta en Discord antes de aceptar.")
+            add("Mods Java", "ok", f"{len(jars)} mods Java permitidos.")
 
     mods = cfg.get("server_mods") or []
     if mods:

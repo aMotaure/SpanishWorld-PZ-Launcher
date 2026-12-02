@@ -704,4 +704,6 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .jarask__warn { margin: 12px 0 8px; font-size: 12.5px; line-height: 1.5; }
 .jarask__link { border: 0; background: transparent; color: var(--cyan); text-decoration: underline; cursor: pointer; font: 600 12px "Outfit"; }
 .jarask__btns { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
-
+.jarask__tag { margin-top: 8px; font-size: 11.5px; font-weight: 700; color: var(--amber); }
+.jarask__tag.is-ok { color: rgb(57, 255, 138); }
+.rephead__btns { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }

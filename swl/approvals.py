@@ -1,4 +1,4 @@
-"""Preaprobar en ZombieBuddy los jar de los mods de la coleccion.
+"""Decisiones del jugador sobre los jar de los mods de la coleccion. Nada se aprueba solo.
 
 Formato (formatVersion 2) de %USERPROFILE%\\.zombie_buddy\\mod_approvals.json:
 {"formatVersion": 2, "mods": [{"id", "workshop_id" (int), "jar_hash" (sha256), "decision"}]}
@@ -82,48 +82,41 @@ def _load(path: str) -> dict:
     return data
 
 
-@dataclass
-class ApprovalPlan:
-    to_add: list[JarEntry]
-    denied: list[JarEntry]  # el jugador los denego antes
-    already: int
-    unverified: list[JarEntry]  # su hash no esta en la lista blanca firmada: ZombieBuddy preguntara
-
-
 def allowlisted(j: JarEntry, allow: dict) -> bool:
     entry = allow.get(j.mod_id)
     return isinstance(entry, dict) and str(entry.get("workshop_id")) == j.workshop_id \
         and j.jar_hash in entry.get("sha256", [])
 
 
-def plan(jars: list[JarEntry], allow: dict, path: str | None = None) -> ApprovalPlan:
-    """Solo se preaprueban jar cuyo (mod, workshop, sha256) esta en la lista blanca FIRMADA."""
+def decisions(path: str | None = None) -> dict[tuple[str, str], bool]:
+    """(mod, sha256) -> permitido o denegado."""
     data = _load(path or approvals_path())
-    known: dict[tuple[str, str], bool] = {}
-    for e in data["mods"]:
-        if isinstance(e, dict):
-            known[(str(e.get("id")), str(e.get("jar_hash")))] = bool(e.get("decision"))
-    add, denied, already, unverified = [], [], 0, []
-    for j in jars:
-        d = known.get((j.mod_id, j.jar_hash))
-        if d is True:
-            already += 1
-            continue
-        if not allowlisted(j, allow):
-            unverified.append(j)
-            continue
-        if d is None:
-            add.append(j)
-        else:
-            denied.append(j)
-    return ApprovalPlan(add, denied, already, unverified)
+    return {(str(e.get("id")), str(e.get("jar_hash"))): bool(e.get("decision")) for e in data["mods"] if isinstance(e, dict)}
 
 
-def undecided(p: ApprovalPlan, path: str | None = None) -> list[JarEntry]:
-    """Jar sin verificar sobre los que el jugador aun no ha decidido."""
-    data = _load(path or approvals_path())
-    decided = {(str(e.get("id")), str(e.get("jar_hash"))) for e in data["mods"] if isinstance(e, dict)}
-    return [j for j in p.unverified if (j.mod_id, j.jar_hash) not in decided]
+def undecided(jars: list[JarEntry], path: str | None = None) -> list[JarEntry]:
+    known = decisions(path)
+    return [j for j in jars if (j.mod_id, j.jar_hash) not in known]
+
+
+def denied(jars: list[JarEntry], path: str | None = None) -> list[JarEntry]:
+    known = decisions(path)
+    return [j for j in jars if known.get((j.mod_id, j.jar_hash)) is False]
+
+
+def forget_denied(keep: list[JarEntry], backup: BackupSession, path: str | None = None) -> int:
+    """Borra las denegaciones de jar que no estan en keep, para que ZombieBuddy vuelva a preguntar en el juego."""
+    path = path or approvals_path()
+    data = _load(path)
+    ours = {(j.mod_id, j.jar_hash) for j in keep}
+    left = [e for e in data["mods"] if not (isinstance(e, dict) and not e.get("decision")
+                                            and (str(e.get("id")), str(e.get("jar_hash"))) not in ours)]
+    gone = len(data["mods"]) - len(left)
+    if gone:
+        data["mods"] = left
+        backup.save(path)
+        atomic_write(path, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    return gone
 
 
 def info(j: JarEntry) -> dict:
@@ -153,30 +146,3 @@ def decide(j: JarEntry, allow: bool, backup: BackupSession, path: str | None = N
     os.makedirs(os.path.dirname(path), exist_ok=True)
     backup.save(path)
     atomic_write(path, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-
-
-def apply(p: ApprovalPlan, backup: BackupSession, flip_denied: bool, path: str | None = None) -> int:
-    """Escribe las entradas que faltan (y cambia las denegadas si flip_denied). Devuelve cuantas toca."""
-    path = path or approvals_path()
-    if not p.to_add and not (flip_denied and p.denied):
-        return 0
-    data = _load(path)
-    touched = 0
-    if flip_denied and p.denied:
-        bad = {(j.mod_id, j.jar_hash) for j in p.denied}
-        for e in data["mods"]:
-            if isinstance(e, dict) and (str(e.get("id")), str(e.get("jar_hash"))) in bad:
-                e["decision"] = True
-                touched += 1
-    for j in p.to_add:
-        data["mods"].append({
-            "id": j.mod_id,
-            "workshop_id": int(j.workshop_id) if j.workshop_id.isdigit() else j.workshop_id,
-            "jar_hash": j.jar_hash,
-            "decision": True,
-        })
-        touched += 1
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    backup.save(path)
-    atomic_write(path, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    return touched
