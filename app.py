@@ -170,6 +170,7 @@ class Api:
                 "version": __version__, "lang": st.get("lang"), "first_run": not st.get("lang"),
                 "account_check": self._account_check,
                 "suggestions_available": "account_check" in self._cfg,
+                "community_available": "account_check" in self._cfg,
                 "crash": support.last_crash(game, float(st.get("crash_seen", 0) or 0)),
                 "update": {"ready": self._update is not None,
                            "version": self._update.version if self._update else None},
@@ -436,6 +437,18 @@ class Api:
 
     def suggestions_delete(self, mod_id=None, comment_id=None):
         client = self._suggestions_client(); return client.delete(mod_id, comment_id) if client else {"error": "no_account"}
+
+    def community_ranking(self):
+        client = self._suggestions_client(); return client.ranking() if client else {"error": "no_account"}
+
+    def community_profile(self, player):
+        client = self._suggestions_client(); return client.profile(clean(player, 48)) if client else {"error": "no_account"}
+
+    def community_visibility(self, show):
+        client = self._suggestions_client(); return client.visibility(bool(show)) if client else {"error": "no_account"}
+
+    def community_rules(self):
+        client = self._suggestions_client(); return client.rules() if client else {"error": "no_account"}
 
     def play(self, ignore_memory: bool = False, ignore_status: bool = False,
              confirm_no_user: bool = False) -> dict:

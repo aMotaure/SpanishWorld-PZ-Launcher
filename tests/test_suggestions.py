@@ -36,6 +36,14 @@ class SuggestionsTests(unittest.TestCase):
             with mock.patch("urllib.request.urlopen", return_value=response):
                 self.assertIsNone(suggestions.preview_data_url("https://images.steamusercontent.com/c.jpg", Path(tmp)))
 
+    def test_cliente_comunidad_usa_rutas_autenticadas(self):
+        client = suggestions.Client("https://example.test", "Ana", "hash")
+        with mock.patch.object(client, "_post", return_value={"ok": True}) as post:
+            client.ranking(); post.assert_called_with("/v1/clasificacion")
+            client.profile("Ana"); post.assert_called_with("/v1/ficha", {"jugador": "Ana"})
+            client.visibility(True); post.assert_called_with("/v1/ficha/visibilidad", {"mostrar": True})
+            client.rules(); post.assert_called_with("/v1/normas")
+
 
 if __name__ == "__main__":
     unittest.main()

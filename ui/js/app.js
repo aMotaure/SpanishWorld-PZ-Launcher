@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
   const S = { data: null, lang: 'es', view: 'home', progress: null, repair: null, support: null, ram: null,
-    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false, dismissedNotice: null, modSort: 'top', modState: 'all' };
+    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false, dismissedNotice: null, modSort: 'top', modState: 'all', communitySection: 'ranking' };
 
   /* ---------- utilidades ---------- */
   function t(key, vars) {
@@ -80,11 +80,11 @@
   }
 
   /* ---------- barra superior y navegacion ---------- */
-  const TABS = [['home', 'home'], ['install', 'download'], ['account', 'user'], ['suggestions', 'globe'], ['repair', 'wrench'], ['support', 'headset'], ['server', 'globe']];
+  const TABS = [['home', 'home'], ['install', 'download'], ['account', 'user'], ['community', 'globe'], ['repair', 'wrench'], ['support', 'headset'], ['server', 'globe']];
   function renderChrome() {
     const tabs = $('tabs'); tabs.replaceChildren();
     for (const [key, icon] of TABS) {
-      if (key === 'suggestions' && !(S.data && S.data.suggestions_available)) continue;
+      if (key === 'community' && !(S.data && S.data.community_available && S.data.suggestions_available)) continue;
       tabs.append(h('button', { class: 'tab' + (S.view === key ? ' is-active' : ''), type: 'button', 'data-view': key,
         on: { click: () => navigate(key) } }, ico(icon), h('span', { text: t('nav.' + key) })));
     }
@@ -112,10 +112,58 @@
     clearInterval(S.galleryTimer);
     render();
     if (view === 'server') refreshServerNow();
-    if (view === 'suggestions') loadSuggestions();
+    if (view === 'community') loadCommunity();
   }
 
-  async function loadSuggestions() { S.suggestions = await call('suggestions_list'); render(); }
+  async function loadCommunity() {
+    if (S.communitySection === 'ranking') S.ranking = await call('community_ranking');
+    else if (S.communitySection === 'profile') S.profile = await call('community_profile', (S.data.account || {}).username || '');
+    else if (S.communitySection === 'rules') S.rules = await call('community_rules');
+    else await loadSuggestions(false);
+    render();
+  }
+
+  function communityNav() {
+    const items = [['ranking','community.ranking'], ['profile','community.profile'], ['rules','community.rules'], ['suggestions','community.suggestions']];
+    return h('div', { class: 'mods__filters' }, items.map(([key,label]) => h('button', { type: 'button', class: S.communitySection === key ? 'is-on' : '', text: t(label), on: { click: () => { S.communitySection = key; loadCommunity(); } } })));
+  }
+
+  function viewRanking() {
+    const data = S.ranking;
+    if (!data || data.error) return h('p', { class: 'note', text: t(data && data.error ? 'mods.' + data.error : 'mods.loading') });
+    return h('div', { class: 'community-grid' }, Object.entries(data.categorias || {}).map(([key, board]) =>
+      h('section', { class: 'panel' }, h('header', { class: 'panel__head' }, h('div', { class: 'panel__titles' }, h('h2', { text: t('rank.' + key) }))),
+        h('div', { class: 'panel__body' }, h('ol', { class: 'rank-list' }, (board.top || []).map((row) => h('li', {}, h('b', { text: '#' + row.posicion }), h('span', { text: row.jugador }), h('em', { text: row.valor })))),
+          board.yo ? h('p', { class: 'note', text: t('rank.you', { pos: board.yo.posicion, value: board.yo.valor }) }) : null))));
+  }
+
+  function viewProfile() {
+    const input = h('input', { class: 'field__input', maxlength: '48', value: (S.profile && S.profile.ficha && S.profile.ficha.jugador) || (S.data.account || {}).username || '' });
+    const find = ghostButton(t('community.search'), 'user', async () => { S.profile = await call('community_profile', input.value.trim()); render(); });
+    const data = S.profile;
+    const body = data && data.ficha ? h('dl', { class: 'profile-stats' }, Object.entries(data.ficha).filter(([k]) => k !== 'jugador').map(([k,v]) => [h('dt', { text: t('rank.' + k) }), h('dd', { text: v })])) : h('p', { class: 'note', text: data && data.error ? t('profile.' + data.error) : t('mods.loading') });
+    const toggle = data && data.propia ? ghostButton(data.visible ? t('profile.hide') : t('profile.show'), 'shield', async () => { await call('community_visibility', !data.visible); S.profile = await call('community_profile', input.value.trim()); render(); }) : null;
+    return panel('', 'user', t('community.profile'), '', h('div', { class: 'field__box' }, input), find, toggle, body);
+  }
+
+  function viewRules() {
+    const text = S.rules && typeof S.rules.texto === 'string' ? S.rules.texto : t('mods.loading');
+    const box = h('div', { class: 'rules' }); let list = null;
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim(); if (!line) { list = null; continue; }
+      if (/^#{1,3}\s+/.test(line)) { list = null; box.append(h('h3', { text: line.replace(/^#{1,3}\s+/, '') })); }
+      else if (/^[-*]\s+/.test(line)) { if (!list) { list = h('ul'); box.append(list); } list.append(h('li', { text: line.replace(/^[-*]\s+/, '') })); }
+      else { list = null; box.append(h('p', { text: line })); }
+    }
+    return panel('', 'shield', t('community.rules'), '', box);
+  }
+
+  function viewCommunity() {
+    let body = S.communitySection === 'ranking' ? viewRanking() : S.communitySection === 'profile' ? viewProfile() : S.communitySection === 'rules' ? viewRules() : viewSuggestions();
+    return h('div', { class: 'community' }, communityNav(), body);
+  }
+
+  async function loadSuggestions(andRender = true) { S.suggestions = await call('suggestions_list'); if (andRender) render(); }
   function viewSuggestions() {
     const data = S.suggestions;
     const url = h('input', { class: 'field__input', maxlength: '240', placeholder: t('mods.url') });
@@ -835,7 +883,7 @@
     updateBanner(d);
     topBanner(d);
     const v = $('view');
-    const views = { home: viewHome, install: viewInstall, account: viewAccount, suggestions: viewSuggestions, repair: viewRepair, support: viewSupport, server: viewServer };
+    const views = { home: viewHome, install: viewInstall, account: viewAccount, community: viewCommunity, repair: viewRepair, support: viewSupport, server: viewServer };
     v.replaceChildren(views[S.view](d));
     v.dataset.view = S.view;
     applyBars();

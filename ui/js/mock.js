@@ -118,6 +118,10 @@
     suggestions_propose: async () => ({ ok: true, id: 1 }),
     suggestions_vote: async () => ({ ok: true }), suggestions_comment: async () => ({ ok: true }),
     suggestions_state: async () => ({ ok: true }), suggestions_delete: async () => ({ ok: true }),
+    community_ranking: async () => ({ categorias: { zombis: { top: [{ posicion: 1, jugador: 'Ana', valor: 840 }], yo: { posicion: 8, jugador: 'Superviviente', valor: 120 } }, horas_sobrevividas: { top: [], yo: null }, muertes: { top: [], yo: null }, distancia_km: { top: [], yo: null }, tiempo_jugado_horas: { top: [], yo: null } } }),
+    community_profile: async (player) => ({ ficha: { jugador: player || 'Superviviente', zombis: 120, horas_sobrevividas: 18, muertes: 2, distancia_km: 44, tiempo_jugado_horas: 42.5 }, propia: player === 'Superviviente', visible: false }),
+    community_visibility: async (show) => ({ ok: true, mostrar: show }),
+    community_rules: async () => ({ texto: '# Normas\n- Respeta a los demás.\n- No hagas trampas.' }),
     play: async (ignoreMemory) => {
       if (!st.account.has_password) return { ok: false, error: 'need_account' };
       if (q.get('lowmem') === '1' && !ignoreMemory) return { ok: false, error: 'low_memory', free_gb: 9.4, need_gb: 18 };

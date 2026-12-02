@@ -198,6 +198,9 @@ window.I18N = {
 };
 
 Object.assign(window.I18N.es, {
+  'nav.community': 'Comunidad', 'community.ranking': 'Clasificación', 'community.profile': 'Mi ficha', 'community.rules': 'Normas', 'community.suggestions': 'Sugerencias', 'community.search': 'Buscar',
+  'rank.zombis': 'Zombis', 'rank.horas_sobrevividas': 'Horas sobrevividas', 'rank.muertes': 'Muertes', 'rank.distancia_km': 'Distancia (km)', 'rank.tiempo_jugado_horas': 'Tiempo jugado (h)', 'rank.you': 'Tu posición: #{pos} · {value}',
+  'profile.show': 'Mostrar mi ficha', 'profile.hide': 'Ocultar mi ficha', 'profile.profile_hidden': 'Esta ficha es privada.', 'profile.player_not_found': 'Jugador no encontrado.',
   'nav.suggestions': 'Sugerencias', 'mods.title': 'Sugerencias de mods', 'mods.sub': 'La comunidad decide qué estudiar para el servidor',
   'mods.url': 'Enlace del Workshop o id', 'mods.propose': 'PROPONER', 'mods.sent': 'Propuesta enviada', 'mods.error': 'No se pudo completar la acción',
   'mods.loading': 'Cargando sugerencias…', 'mods.no_account': 'Guarda primero tu cuenta y contraseña.', 'mods.bad_password': 'La contraseña guardada es incorrecta.', 'mods.no_user': 'Esa cuenta todavía no existe en el servidor.', 'mods.unavailable': 'El servicio de sugerencias no está disponible ahora.',
@@ -208,6 +211,9 @@ Object.assign(window.I18N.es, {
   'mods.state.all': 'Todos los estados', 'mods.top': 'Top', 'mods.new': 'Nuevas'
 });
 Object.assign(window.I18N.en, {
+  'nav.community': 'Community', 'community.ranking': 'Leaderboard', 'community.profile': 'My profile', 'community.rules': 'Rules', 'community.suggestions': 'Suggestions', 'community.search': 'Search',
+  'rank.zombis': 'Zombies', 'rank.horas_sobrevividas': 'Hours survived', 'rank.muertes': 'Deaths', 'rank.distancia_km': 'Distance (km)', 'rank.tiempo_jugado_horas': 'Play time (h)', 'rank.you': 'Your position: #{pos} · {value}',
+  'profile.show': 'Show my profile', 'profile.hide': 'Hide my profile', 'profile.profile_hidden': 'This profile is private.', 'profile.player_not_found': 'Player not found.',
   'nav.suggestions': 'Suggestions', 'mods.title': 'Mod suggestions', 'mods.sub': 'The community decides what the server team should review',
   'mods.url': 'Workshop link or id', 'mods.propose': 'SUGGEST', 'mods.sent': 'Suggestion sent', 'mods.error': 'The action could not be completed',
   'mods.loading': 'Loading suggestions…', 'mods.no_account': 'Save your account and password first.', 'mods.bad_password': 'The saved password is incorrect.', 'mods.no_user': 'This account does not exist on the server yet.', 'mods.unavailable': 'The suggestions service is unavailable right now.',

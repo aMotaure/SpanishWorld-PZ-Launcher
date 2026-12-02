@@ -46,6 +46,11 @@ assert.ok(calls.has('check_account'), 'la interfaz no comprueba la cuenta');
 for (const name of ['suggestions_list', 'suggestions_propose', 'suggestions_vote', 'suggestions_comment', 'suggestions_state', 'suggestions_delete']) {
   assert.ok(calls.has(name), 'falta contrato de sugerencias: ' + name);
 }
+for (const name of ['community_ranking', 'community_profile', 'community_visibility', 'community_rules']) {
+  assert.ok(calls.has(name), 'falta contrato de comunidad: ' + name);
+}
+assert.ok(/community_available/.test(app), 'Comunidad no depende de account_check');
+assert.ok(!/innerHTML[^\n]*normas|normas[^\n]*innerHTML/i.test(app), 'Normas usa innerHTML');
 assert.ok(/suggestions_available/.test(app), 'la pestaña Sugerencias no depende de account_check');
 assert.ok(/preview_data/.test(app), 'la interfaz no usa miniaturas data: entregadas por Python');
 assert.ok(app.includes("r.error === 'bad_password'"), 'play no muestra contraseña equivocada');
