@@ -42,6 +42,10 @@ assert.ok(!/\bfetch\s*\(/.test(app), 'la interfaz intenta acceder a red directam
 for (const code of ['maintenance', 'restart_soon', 'server_updating']) {
   assert.ok(app.includes("r.error === '" + code + "'"), 'falta el aviso de juego ' + code);
 }
+assert.ok(calls.has('check_account'), 'la interfaz no comprueba la cuenta');
+assert.ok(app.includes("r.error === 'bad_password'"), 'play no muestra contraseña equivocada');
+assert.ok(app.includes("r.error === 'no_user'"), 'play no confirma la creación de usuario');
+assert.ok(/call\('play',\s*ignoreMemory,\s*ignoreStatus,\s*true\)/.test(app), 'no_user no permite continuar tras confirmar');
 // 5. paridad de idiomas
 global.window = {};
 eval(read('js/i18n.js')); // fichero propio de textos, solo en la prueba
@@ -50,6 +54,9 @@ assert.deepStrictEqual(es, en, 'ES y EN no tienen las mismas claves');
 assert.strictEqual(window.LORE.es.length, window.LORE.en.length, 'lore ES/EN distinto');
 for (const key of ['srv.restartIn', 'srvp.status', 'st.maintenance', 'play.enterAnyway', 'play.wait']) {
   assert.ok(es.includes(key), 'falta texto ' + key);
+}
+for (const key of ['acc.correct', 'acc.badPassword', 'acc.noUser', 'acc.noUserConfirm']) {
+  assert.ok(es.includes(key), 'falta texto de comprobación ' + key);
 }
 for (const key of ['srvp.players', 'srvp.pending', 'srvp.live', 'srvp.saved', 'srvp.direct', 'time.todayAt', 'time.in']) {
   assert.ok(es.includes(key), 'falta texto humano ' + key);

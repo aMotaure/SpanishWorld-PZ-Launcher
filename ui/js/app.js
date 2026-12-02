@@ -153,7 +153,10 @@
       save.disabled = true;
       const r = await call('save_account', user.value.trim(), pass.value, remember.checked);
       save.disabled = false; pass.value = '';
-      if (r && r.ok) { toast(t('acc.saved'), 'ok'); await refresh(); render(); } else toast((r && r.error) || t('err.generic'), 'bad');
+      if (r && r.ok) {
+        toast(t('acc.saved'), 'ok'); await refresh();
+        S.data.account_check = await call('check_account'); render();
+      } else toast((r && r.error) || t('err.generic'), 'bad');
     } } });
     const pressEnter = (e) => { if (e.key === 'Enter') save.click(); };
     user.addEventListener('keydown', pressEnter); pass.addEventListener('keydown', pressEnter);
@@ -164,6 +167,8 @@
         h('span', { class: 'field__box' }, ico('lock', 'field__ico'), pass, eye)),
       pass2 ? h('label', { class: 'field' }, h('span', { class: 'field__label', text: t('acc.pass2') }),
         h('span', { class: 'field__box' }, ico('lock', 'field__ico'), pass2)) : null,
+      d.account_check ? h('div', { class: 'acc__status acc__status--' + d.account_check.result,
+        text: t(d.account_check.result === 'ok' ? 'acc.correct' : d.account_check.result === 'bad_password' ? 'acc.badPassword' : 'acc.noUser') }) : null,
       h('div', { class: 'acc__foot' },
         h('label', { class: 'check' }, remember, h('span', { class: 'check__mark' }), h('span', { text: t('acc.remember') })),
         h('span', { class: 'acc__local' }, ico('shield'), h('em', { text: t('acc.local') })),
@@ -242,29 +247,39 @@
   async function doPlay() {
     if (!S.data.has_account) { toast(t('acc.need'), 'bad'); navigate('account'); return; }
     let ignoreMemory = false;
-    let r = await call('play', ignoreMemory, false);
+    let ignoreStatus = false;
+    let r = await call('play', ignoreMemory, ignoreStatus, false);
     if (r && r.error === 'low_memory') {
       const go = await confirmBox(t('mem.title'), t('mem.text', { free: r.free_gb, need: r.need_gb }), t('mem.play'), t('mem.cancel'));
       if (!go) return;
       ignoreMemory = true;
-      r = await call('play', ignoreMemory, false);
+      r = await call('play', ignoreMemory, ignoreStatus, false);
     }
     if (r && r.error === 'maintenance') {
       const go = await confirmBox(t('play.maintenance'), r.message || t('play.maintenanceText'), t('play.enterAnyway'), t('play.wait'));
       if (!go) return;
-      r = await call('play', ignoreMemory, true);
+      ignoreStatus = true;
+      r = await call('play', ignoreMemory, ignoreStatus, false);
     } else if (r && r.error === 'restart_soon') {
       const go = await confirmBox(t('play.restart'), t('play.restartText', { when: dateLabel(r.next_restart_at) }), t('play.enterAnyway'), t('play.wait'));
       if (!go) return;
-      r = await call('play', ignoreMemory, true);
+      ignoreStatus = true;
+      r = await call('play', ignoreMemory, ignoreStatus, false);
     } else if (r && r.error === 'server_updating') {
       const go = await confirmBox(t('play.updating'), t('play.updatingText', { when: dateLabel(r.next_restart_at) }), t('play.enterAnyway'), t('play.wait'));
       if (!go) return;
-      r = await call('play', ignoreMemory, true);
+      ignoreStatus = true;
+      r = await call('play', ignoreMemory, ignoreStatus, false);
+    }
+    if (r && r.error === 'no_user') {
+      const go = await confirmBox(t('acc.noUser'), t('acc.noUserConfirm'), t('play.enterAnyway'), t('play.wait'));
+      if (!go) return;
+      r = await call('play', ignoreMemory, ignoreStatus, true);
     }
     if (r && r.ok && r.watch) launchScreen();
     else if (r && r.ok) toast('Spanish World…', 'ok');
     else if (r && r.error === 'need_account') { toast(t('acc.need'), 'bad'); navigate('account'); }
+    else if (r && r.error === 'bad_password') { toast(t('acc.badPassword'), 'bad'); navigate('account'); }
     else toast((r && r.error) || t('err.generic'), 'bad');
   }
 
@@ -815,6 +830,7 @@
     await refresh();
     if (!S.data) { $('view').append(h('p', { class: 'note note--warn', text: t('err.generic') })); return; }
     S.lang = S.data.lang || 'es';
+    if (S.data.has_account) S.data.account_check = await call('check_account');
     const want = q.get('screen');
     if (want === 'collection') {
       S.view = 'install';

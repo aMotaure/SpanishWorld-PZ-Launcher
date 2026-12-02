@@ -14,7 +14,7 @@ import webbrowser
 import webview
 
 from swl.backup import BackupSession
-from swl import (__version__, account, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram,
+from swl import (__version__, account, accountcheck, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram,
                  repair, serverquery, serverstatus, steam, support, system_info, update, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
@@ -72,6 +72,7 @@ class Api:
         self._status = serverstatus.load_cache(self._cfg) if "status" in self._cfg else None
         self._status_source = "cache" if self._status is not None else "local"
         self._status_failure: str | None = None
+        self._account_check: dict | None = None
         write_log(f"inicio v{__version__} config {self._cfg_origin}")
         if "status" in self._cfg:
             threading.Thread(target=self._status_thread, daemon=True).start()
@@ -166,6 +167,7 @@ class Api:
                 pass
             return {
                 "version": __version__, "lang": st.get("lang"), "first_run": not st.get("lang"),
+                "account_check": self._account_check,
                 "crash": support.last_crash(game, float(st.get("crash_seen", 0) or 0)),
                 "update": {"ready": self._update is not None,
                            "version": self._update.version if self._update else None},
@@ -368,7 +370,20 @@ class Api:
             return {"ok": False, "error": f"No se pudo guardar en el juego: {e}"}
         return {"ok": True}
 
-    def play(self, ignore_memory: bool = False, ignore_status: bool = False) -> dict:
+    def check_account(self) -> dict | None:
+        cfg = self._cfg.get("account_check")
+        if not cfg:
+            return None
+        st = account.load_settings()
+        pwd_hash = account.get_pwd_hash(st)
+        if not (st.get("username") and pwd_hash):
+            return None
+        result = accountcheck.check(cfg["url"], st["username"], pwd_hash)
+        self._account_check = result
+        return result
+
+    def play(self, ignore_memory: bool = False, ignore_status: bool = False,
+             confirm_no_user: bool = False) -> dict:
         free = system_info.commit_free_gb()
         if not ignore_memory and free is not None and free < MIN_COMMIT_GB:
             write_log(f"play: poca memoria libre ({free} GB de {MIN_COMMIT_GB}), se avisa")
@@ -383,6 +398,11 @@ class Api:
         pwd_hash = account.get_pwd_hash(st)
         if not (st.get("username") and pwd_hash):
             return {"ok": False, "error": "need_account"}
+        checked = self.check_account()
+        if checked and checked["result"] == "bad_password":
+            return {"ok": False, "error": "bad_password"}
+        if checked and checked["result"] == "no_user" and not confirm_no_user:
+            return {"ok": False, "error": "no_user"}
         if steam.is_game_running():
             return {"ok": False, "error": "El juego ya está abierto."}
         srv = self._cfg["server"]

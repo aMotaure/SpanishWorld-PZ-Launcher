@@ -12,6 +12,7 @@
   const st = {
     lang: q.get('first') === '1' ? null : 'es',
     account: { username: ready ? 'Superviviente' : '', remember: true, has_password: ready },
+    account_check: ready ? { result: 'ok', hours: 42.5 } : null,
     progress: null, repair: { running: false, items: [], summary: '' }, timer: null
   };
   const missingMods = [
@@ -107,6 +108,7 @@
       if (!p && !st.account.has_password) return { ok: false, error: 'Escribe una contraseña.' };
       st.account = { username: u, remember: !!r, has_password: true }; return { ok: true };
     },
+    check_account: async () => st.account.has_password ? { result: 'ok', hours: 42.5 } : null,
     play: async (ignoreMemory) => {
       if (!st.account.has_password) return { ok: false, error: 'need_account' };
       if (q.get('lowmem') === '1' && !ignoreMemory) return { ok: false, error: 'low_memory', free_gb: 9.4, need_gb: 18 };

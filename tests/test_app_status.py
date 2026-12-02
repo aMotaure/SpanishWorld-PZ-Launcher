@@ -13,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import app  # noqa: E402
+from swl import accountcheck  # noqa: E402
 from swl import serverstatus  # noqa: E402
 
 
@@ -64,6 +65,34 @@ class PlayStatusTest(unittest.TestCase):
                 mock.patch.object(app.launch, "write_ticket"), \
                 mock.patch.object(app.launch, "wipe_ticket_later"):
             self.assertTrue(api.play(ignore_status=True)["ok"])
+
+    @mock.patch.object(app.system_info, "commit_free_gb", return_value=30)
+    @mock.patch.object(app.account, "load_settings", return_value={"username": "Motta", "remember": True})
+    @mock.patch.object(app.account, "get_pwd_hash", return_value="hash")
+    def test_account_check_bloquea_password_y_confirma_no_user(self, _hash, _settings, _free) -> None:
+        api = api_with_status(None)
+        api._cfg["account_check"] = {"url": "https://auth.example/v1/cuenta"}
+        with mock.patch.object(accountcheck, "check", return_value={"result": "bad_password"}):
+            self.assertEqual(api.play()["error"], "bad_password")
+        with mock.patch.object(accountcheck, "check", return_value={"result": "no_user"}):
+            self.assertEqual(api.play()["error"], "no_user")
+        with mock.patch.object(accountcheck, "check", return_value={"result": "no_user"}), \
+                mock.patch.object(app.steam, "is_game_running", return_value=False), \
+                mock.patch.object(app.account, "write_game_account"), \
+                mock.patch.object(app.modorder, "ensure_mod", return_value=False), \
+                mock.patch.object(app.launch, "disable_focus_pause", return_value=False), \
+                mock.patch.object(app.launch, "write_ticket"), \
+                mock.patch.object(app.launch, "wipe_ticket_later"):
+            self.assertTrue(api.play(confirm_no_user=True)["ok"])
+
+    @mock.patch.object(app.account, "load_settings", return_value={"username": "Motta"})
+    @mock.patch.object(app.account, "get_pwd_hash", return_value="hash")
+    def test_check_account_falla_abierto(self, _hash, _settings) -> None:
+        api = api_with_status(None)
+        self.assertIsNone(api.check_account())
+        api._cfg["account_check"] = {"url": "https://auth.example/v1/cuenta"}
+        with mock.patch.object(accountcheck, "check", return_value={"result": "ok", "hours": 3.0}):
+            self.assertEqual(api.check_account(), {"result": "ok", "hours": 3.0})
 
 
 class StatusRefreshTest(unittest.TestCase):
