@@ -119,6 +119,42 @@ def plan(jars: list[JarEntry], allow: dict, path: str | None = None) -> Approval
     return ApprovalPlan(add, denied, already, unverified)
 
 
+def undecided(p: ApprovalPlan, path: str | None = None) -> list[JarEntry]:
+    """Jar sin verificar sobre los que el jugador aun no ha decidido."""
+    data = _load(path or approvals_path())
+    decided = {(str(e.get("id")), str(e.get("jar_hash"))) for e in data["mods"] if isinstance(e, dict)}
+    return [j for j in p.unverified if (j.mod_id, j.jar_hash) not in decided]
+
+
+def info(j: JarEntry) -> dict:
+    """Datos para que el jugador decida: nombre y autor del mod.info y fecha del jar."""
+    name, author = j.mod_id, ""
+    folder = os.path.dirname(j.jar_path)
+    for _ in range(6):
+        candidate = os.path.join(folder, "mod.info")
+        if os.path.isfile(candidate):
+            with open(candidate, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            name, author = _field(text, "name") or name, _field(text, "author") or ""
+            break
+        folder = os.path.dirname(folder)
+    return {"mod_id": j.mod_id, "workshop_id": j.workshop_id, "hash": j.jar_hash, "name": name[:80], "author": author[:60],
+            "changed": int(os.path.getmtime(j.jar_path)), "file": os.path.basename(j.jar_path)[:60],
+            "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=" + j.workshop_id}
+
+
+def decide(j: JarEntry, allow: bool, backup: BackupSession, path: str | None = None) -> None:
+    """Guarda la decision del jugador donde la lee ZombieBuddy."""
+    path = path or approvals_path()
+    data = _load(path)
+    data["mods"] = [e for e in data["mods"] if not (isinstance(e, dict) and str(e.get("id")) == j.mod_id and str(e.get("jar_hash")) == j.jar_hash)]
+    data["mods"].append({"id": j.mod_id, "workshop_id": int(j.workshop_id) if j.workshop_id.isdigit() else j.workshop_id,
+                         "jar_hash": j.jar_hash, "decision": bool(allow)})
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    backup.save(path)
+    atomic_write(path, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+
+
 def apply(p: ApprovalPlan, backup: BackupSession, flip_denied: bool, path: str | None = None) -> int:
     """Escribe las entradas que faltan (y cambia las denegadas si flip_denied). Devuelve cuantas toca."""
     path = path or approvals_path()

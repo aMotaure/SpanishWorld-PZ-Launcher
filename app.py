@@ -14,6 +14,7 @@ import webbrowser
 
 import webview
 
+from swl import approvals
 from swl.backup import BackupSession
 from swl import (__version__, account, accountcheck, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram, suggestions,
                  repair, serverquery, serverstatus, steam, support, system_info, update, zombiebuddy)
@@ -72,6 +73,7 @@ class Api:
         self._fullscreen = False
         self._user_full = False
         self._news_urls: set[str] = set()
+        self._pending_jars: dict[str, approvals.JarEntry] = {}
         self._status = serverstatus.load_cache(self._cfg) if "status" in self._cfg else None
         self._status_source = "cache" if self._status is not None else "local"
         self._status_failure: str | None = None
@@ -455,6 +457,37 @@ class Api:
     def community_online(self):
         client = self._suggestions_client(); return client.online() if client else {"error": "no_account"}
 
+    def _jars_to_ask(self) -> list[dict]:
+        """Aprueba los jar verificados y devuelve los que el jugador tiene que decidir. Ante cualquier fallo, nada."""
+        try:
+            libs = steam.get_libraries(steam.get_steam_path())
+            ids = collection.items(self._cfg["collection_id"])
+            dirs = {w: s.path for w, s in steam.workshop_status(libs, ids).items() if s.path}
+            jars = approvals.collect_jars(dirs, set(self._cfg["zombiebuddy"]["workshop_ids"]))
+            plan = approvals.plan(jars, self._cfg.get("approved_jars", {}))
+            approvals.apply(plan, BackupSession(), flip_denied=False)
+            pending = approvals.undecided(plan)
+            self._pending_jars = {j.jar_hash: j for j in pending}
+            out = [approvals.info(j) for j in pending]
+            self._news_urls.update(i["url"] for i in out)
+            return out
+        except Exception:  # noqa: BLE001
+            write_log("jars: " + traceback.format_exc())
+            return []
+
+    def decide_jar(self, jar_hash: str, allow: bool) -> dict:
+        jar = self._pending_jars.get(str(jar_hash))
+        if jar is None:
+            return {"ok": False}
+        try:
+            approvals.decide(jar, bool(allow), BackupSession())
+        except Exception as exc:  # noqa: BLE001
+            write_log("decide_jar: " + traceback.format_exc())
+            return {"ok": False, "error": str(exc)}
+        write_log(f"jar {jar.mod_id} {jar.jar_hash[:12]}: {'permitido' if allow else 'denegado'} por el jugador")
+        self._pending_jars.pop(jar.jar_hash, None)
+        return {"ok": True}
+
     def community_news(self) -> dict:
         client = self._suggestions_client()
         data = client.news() if client else {"error": "no_account"}
@@ -491,6 +524,9 @@ class Api:
 
     def play(self, ignore_memory: bool = False, ignore_status: bool = False,
              confirm_no_user: bool = False) -> dict:
+        asking = self._jars_to_ask()
+        if asking:
+            return {"ok": False, "error": "jar_approval", "jars": asking}
         free = system_info.commit_free_gb()
         if not ignore_memory and free is not None and free < MIN_COMMIT_GB:
             write_log(f"play: poca memoria libre ({free} GB de {MIN_COMMIT_GB}), se avisa")

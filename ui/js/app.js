@@ -458,6 +458,36 @@
     if (d.ready_to_play) return ['cta.play', 'play', doPlay];
     return ['cta.install', 'download', () => { navigate('install'); startInstall(); }];
   }
+  function askJars(jars) {
+    return new Promise((resolve) => {
+      const box = h('div', { class: 'jarask', role: 'dialog', 'aria-modal': 'true' });
+      let index = 0;
+      const close = (value) => { box.remove(); resolve(value); };
+      const paint = () => {
+        const j = jars[index];
+        const decide = async (allow) => {
+          const r = await call('decide_jar', j.hash, allow);
+          if (!r || !r.ok) { toast((r && r.error) || t('err.generic'), 'bad'); close(false); return; }
+          index += 1;
+          if (index >= jars.length) close(true); else paint();
+        };
+        box.replaceChildren(h('div', { class: 'jarask__card' },
+          h('h3', { text: t('jar.title') }),
+          jars.length > 1 ? h('p', { class: 'jarask__count', text: t('jar.count', { n: index + 1, total: jars.length }) }) : null,
+          h('p', { class: 'jarask__name', text: j.name }),
+          h('p', { class: 'jarask__meta', text: [j.author, j.file, t('jar.changed', { when: new Date(j.changed * 1000).toLocaleString(S.lang === 'es' ? 'es-ES' : 'en-GB') })].filter(Boolean).join(' · ') }),
+          h('p', { class: 'jarask__warn', text: t('jar.warn') }),
+          h('button', { class: 'jarask__link', type: 'button', text: t('jar.page'), on: { click: () => call('open_url', j.url) } }),
+          h('div', { class: 'jarask__btns' },
+            h('button', { class: 'ls__btn', type: 'button', text: t('jar.allow'), on: { click: () => decide(true) } }),
+            h('button', { class: 'ls__btn ls__btn--ghost', type: 'button', text: t('jar.deny'), on: { click: () => decide(false) } }),
+            h('button', { class: 'ls__btn ls__btn--ghost', type: 'button', text: t('jar.cancel'), on: { click: () => close(false) } }))));
+      };
+      paint();
+      document.body.append(box);
+    });
+  }
+
   async function doPlay() {
     if (!S.data.has_account) { toast(t('acc.need'), 'bad'); navigate('account'); return; }
     let ignoreMemory = false;
@@ -469,6 +499,7 @@
       ignoreMemory = true;
       r = await call('play', ignoreMemory, ignoreStatus, false);
     }
+    if (r && r.error === 'jar_approval') { if (await askJars(r.jars)) return doPlay(); return; }
     if (r && r.error === 'maintenance') {
       const go = await confirmBox(t('play.maintenance'), r.message || t('play.maintenanceText'), t('play.enterAnyway'), t('play.wait'));
       if (!go) return;
