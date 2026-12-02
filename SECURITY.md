@@ -35,6 +35,7 @@ El riesgo principal es este: el launcher aprueba mods Java en ZombieBuddy, y un 
 
 - **Malware que ya está en tu PC con tu usuario** puede leer lo que tú puedes leer (también lo protegido con DPAPI). Ningún launcher lo evita.
 - **Project Zomboid manda al servidor el hash de la contraseña, no la contraseña.** Quien obtenga ese hash puede entrar con tu cuenta. Usa en Spanish World una contraseña que no uses en ningún otro sitio.
+- **Comprobación de cuenta y pestaña Comunidad:** el launcher envía el usuario y ese mismo hash por HTTPS a un servicio nuestro en la máquina del servidor, a través de un túnel de Cloudflare (que, como intermediario, termina el cifrado). El servicio no guarda el hash y limita los intentos. La dirección del túnel llega en el estado firmado por la clave del servidor: quien controlase esa clave podría desviarla.
 - **El `.exe` no está firmado con Authenticode** (cuesta dinero), por eso Windows SmartScreen avisa. La comprobación de verdad es la del punto 3 de arriba.
 - El servidor tiene que protegerse en el propio servidor (lista blanca, contraseñas, límites). El launcher no amplía lo que puede hacer un cliente normal.
 

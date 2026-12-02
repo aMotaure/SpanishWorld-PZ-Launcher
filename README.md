@@ -66,7 +66,7 @@ En **Cuenta**, escribe el **usuario** y la **contraseña** con los que quieres j
 - **Si es tu primera vez**, la cuenta se crea sola al entrar al servidor. Repite la contraseña para no equivocarte.
 - **Si ya tienes cuenta**, usa la misma.
 
-La contraseña se guarda **solo en tu PC** y cifrada, igual que la guarda el propio juego.
+La contraseña se guarda en tu PC cifrada, igual que la guarda el propio juego. Para decirte si es correcta y para la pestaña Comunidad, el launcher envía tu usuario y la huella de la contraseña (la misma que el juego manda al entrar) por HTTPS, a través de un túnel de Cloudflare, a un servicio nuestro en la máquina del servidor. Allí no se guarda.
 
 <p align="center"><img src="docs/img/cuenta.png" width="760" alt="Cuenta"></p>
 
