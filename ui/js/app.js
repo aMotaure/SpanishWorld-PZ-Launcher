@@ -237,7 +237,7 @@
   }
 
   function viewRules() {
-    const text = S.rules && typeof S.rules.texto === 'string' ? S.rules.texto : t('mods.loading');
+    const text = S.rules && typeof S.rules.texto === 'string' ? S.rules.texto : t(S.rules && S.rules.error ? 'mods.' + S.rules.error : 'mods.loading');
     const box = h('div', { class: 'rules' }); let list = null;
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim(); if (!line) { list = null; continue; }
@@ -1109,12 +1109,12 @@
     const box = h('div', { class: 'online' });
     const paint = (r) => {
       if (!r) { box.replaceChildren(h('span', { class: 'note', text: t('mods.loading') })); return; }
-      if (r.error) { box.replaceChildren(h('span', { class: 'note', text: t('online.need') })); return; }
+      if (r.error) { box.replaceChildren(h('span', { class: 'note', text: t(r.error === 'no_account' ? 'online.need' : 'mods.' + r.error) })); return; }
       const list = r.jugadores || [];
       box.replaceChildren(h('b', { text: t('online.title', { n: list.length }) }), ...(list.length ? list.map((name) => h('span', { text: name })) : [h('em', { text: t('online.none') })]));
     };
     paint(S.online);
-    if (!S.online || Date.now() - (S.onlineAt || 0) > 25000) {
+    if (!S.online || Date.now() - (S.onlineAt || 0) > 55000) {
       S.onlineAt = Date.now();
       call('community_online').then((r) => { S.online = r || { error: 'unavailable' }; paint(S.online); });
     }

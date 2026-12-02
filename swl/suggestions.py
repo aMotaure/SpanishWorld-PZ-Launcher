@@ -5,6 +5,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -34,8 +35,10 @@ class Client:
                 return None
             value = json.loads(raw)
             return value if isinstance(value, dict) else None
+        except urllib.error.HTTPError as exc:
+            return {"error": "rate_limited" if exc.code == 429 else "unavailable"}
         except Exception:
-            return None
+            return {"error": "unavailable"}
 
     def list(self): return self._post("/v1/mods/lista")
     def propose(self, url): return self._post("/v1/mods/proponer", {"url": url})
