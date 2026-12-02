@@ -341,7 +341,7 @@
       if (!s || s.status === 'none') { stop(); box.remove(); return; }
       shown = Math.max(shown, s.percent || 0);
       fill.style.width = shown + '%'; pct.textContent = shown + '%';
-      zcv.style.left = 'calc(' + shown + '% - 60px)';
+      zcv.style.left = 'calc(' + shown + '% - 36px)';
       phase.textContent = s.phase === 'updating' && s.mods_total
         ? t('ls.updating', { d: s.mods_done || 0, t: s.mods_total }) : t('ls.' + (s.status === 'handoff' ? 'go' : s.phase));
       showBtn.textContent = s.phase === 'updating' ? t('ls.skip') : t('ls.show');
