@@ -48,6 +48,7 @@
     "SW_RoomGuard",
     "SW_NetPacketFix",
     "SW_AnimCompress",
+    "SW_SafeEntry",
     "SW_MemoriaCliente",
     "SW_GuidTableFix",
     "CarRoofFix",
@@ -363,7 +364,7 @@
     "tiktok": "https://www.tiktok.com/@spanishworldserver"
   },
   "remote_config_url": "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Launcher/main/launcher_config.json",
-  "sequence": 7,
+  "sequence": 8,
   "approved_jars": {
     "VanillaCameraExpansion": {
       "workshop_id": "3817699144",
@@ -425,9 +426,15 @@
       "sha256": [
         "133e66eb9a7beb4a86a58dd0881ee2bdf71e44259dcdcfc16665225a7db11d20"
       ]
+    },
+    "SW_SafeEntry": {
+      "workshop_id": "3834741758",
+      "sha256": [
+        "84b23b6fc904495ae27cafb7d38087849576d196c4d90a6995dd8622c09523e1"
+      ]
     }
   },
-  "signed_at": "2026-12-01T13:15:34Z",
+  "signed_at": "2026-12-02T09:09:32Z",
   "order_rules": {
     "chains": [
       [
