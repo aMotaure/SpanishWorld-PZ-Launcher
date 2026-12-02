@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 class ReleaseTest(unittest.TestCase):
     def test_version_and_player_notes(self) -> None:
-        self.assertEqual(__version__, "1.2.5")
+        self.assertEqual(__version__, "1.2.6")
         notes = (ROOT / "notas" / "v1.2.0.md").read_text(encoding="utf-8")
         for text in ("estado del servidor", "cuenta atrás", "avisos", "mantenimiento", "actualización de mods"):
             self.assertIn(text, notes.lower())

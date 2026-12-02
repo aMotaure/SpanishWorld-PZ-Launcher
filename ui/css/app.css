@@ -678,3 +678,11 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .server .gallery__marca { display: none; }
 .srvmap-wrap .note { background: none; border: 0; padding: 0; font-size: 11px; color: var(--txt3); }
 .srvmap { height: 440px; }
+
+.autojoin { font: 800 11.5px "Outfit"; letter-spacing: .03em; text-transform: uppercase; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--amber); background: rgba(255, 200, 87, .1); color: var(--amber); cursor: pointer; }
+.autojoin.is-on { background: var(--amber); color: var(--bg0); }
+.online { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-height: 52px; overflow-y: auto; font-size: 12px; scrollbar-width: thin; }
+.online b { color: var(--txt2); text-transform: uppercase; font-size: 11px; margin-right: 4px; }
+.online span { padding: 1px 9px; border-radius: 999px; border: 1px solid rgba(57, 255, 138, .45); }
+.online em { color: var(--txt3); font-style: normal; }
+

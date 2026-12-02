@@ -594,7 +594,7 @@
         hexButton(t(label), icon, fn, { disabled: fake && label === 'cta.play' }),
         h('p', { class: 'hero__status' + (d.ready_to_play ? ' is-ok' : '') }, ico(d.ready_to_play ? 'checkCircle' : 'alert'),
           h('span', { text: status + ' · v' + d.version + ' · ' + d.server.host + ':' + d.server.port }))),
-      h('div', { class: 'hero__side' }, secondary, serverChip(d)));
+      h('div', { class: 'hero__side' }, secondary, serverChip(d), autoJoinButton(d)));
   }
   function advPanel(d) {
     const r = d.ram; const cur = S.ram || r.current || r.recommended;
@@ -923,7 +923,7 @@
         const when = new Date(new Date(d.server.next_restart_at).getTime() + hours * 3600000);
         return h('span', { text: when.toLocaleTimeString(S.lang === 'es' ? 'es-ES' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) });
       })) : null;
-    const statusPanel = h('div', { class: 'server-status' }, facts, restarts, pending, noticeBanner(d),
+    const statusPanel = h('div', { class: 'server-status' }, facts, restarts, d.community_available && d.has_account ? onlinePanel() : null, pending, noticeBanner(d),
       h('div', { class: 'server-source', text: sourceLabel(s) }));
     return h('div', { class: 'server' },
       h('section', { class: 'panel p-gallery' }, gallery),
@@ -1030,9 +1030,55 @@
     const server = await call('get_server');
     if (!server || server.error) return;
     S.data.server = server;
+    watchServer(server);
     for (const el of document.querySelectorAll('.srv')) el.replaceWith(serverChip(S.data));
     if (S.view === 'home' || S.view === 'server') render();
   }
+  const canPlayNow = (s) => s && s.state === 'up' && !(s.next_restart_at && new Date(s.next_restart_at).getTime() - Date.now() < 15 * 60000);
+
+  function watchServer(s) {
+    if (s.next_restart_at) {
+      const left = new Date(s.next_restart_at).getTime() - Date.now();
+      if (left > 0 && left <= 10 * 60000 && S.warned !== s.next_restart_at) {
+        S.warned = s.next_restart_at;
+        toast(t('alert.restartSoon', { min: Math.max(1, Math.round(left / 60000)) }), 'info');
+        call('alert_window');
+      }
+    }
+    const wasDown = S.wasDown;
+    S.wasDown = s.state !== 'up';
+    if (wasDown && s.state === 'up' && !S.autoJoin) { toast(t('alert.back'), 'ok'); call('alert_window'); }
+    if (S.autoJoin && canPlayNow(s) && (!S.autoSince || s.since !== S.autoSince)) {
+      S.autoJoin = false;
+      call('alert_window');
+      navigate('home');
+      doPlay();
+    }
+  }
+
+  function autoJoinButton(d) {
+    const s = d.server || {};
+    if (!s.state || (canPlayNow(s) && !S.autoJoin)) return null;
+    return h('button', { class: 'autojoin' + (S.autoJoin ? ' is-on' : ''), type: 'button', text: t(S.autoJoin ? 'auto.waiting' : 'auto.join'),
+      on: { click: () => { S.autoJoin = !S.autoJoin; S.autoSince = S.autoJoin ? s.since : null; if (S.autoJoin) toast(t('auto.help'), 'info'); render(); } } });
+  }
+
+  function onlinePanel() {
+    const box = h('div', { class: 'online' });
+    const paint = (r) => {
+      if (!r) { box.replaceChildren(h('span', { class: 'note', text: t('mods.loading') })); return; }
+      if (r.error) { box.replaceChildren(h('span', { class: 'note', text: t('online.need') })); return; }
+      const list = r.jugadores || [];
+      box.replaceChildren(h('b', { text: t('online.title', { n: list.length }) }), list.length ? list.map((name) => h('span', { text: name })) : h('em', { text: t('online.none') }));
+    };
+    paint(S.online);
+    if (!S.online || Date.now() - (S.onlineAt || 0) > 25000) {
+      S.onlineAt = Date.now();
+      call('community_online').then((r) => { S.online = r || { error: 'unavailable' }; paint(S.online); });
+    }
+    return box;
+  }
+
   function serverRefresh() {
     clearInterval(S.srvTimer);
     refreshServerNow();

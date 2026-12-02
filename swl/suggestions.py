@@ -48,6 +48,7 @@ class Client:
     def profile(self, player): return self._post("/v1/ficha", {"jugador": player})
     def visibility(self, show): return self._post("/v1/ficha/visibilidad", {"mostrar": bool(show)})
     def rules(self): return self._post("/v1/normas")
+    def online(self): return self._post("/v1/conectados")
 
 
 def preview_data_url(url: str, cache: Path | None = None) -> str | None:

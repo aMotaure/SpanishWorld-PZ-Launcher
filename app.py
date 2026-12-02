@@ -451,6 +451,28 @@ class Api:
     def community_rules(self):
         client = self._suggestions_client(); return client.rules() if client else {"error": "no_account"}
 
+    def community_online(self):
+        client = self._suggestions_client(); return client.online() if client else {"error": "no_account"}
+
+    def alert_window(self) -> dict:
+        """Parpadea el boton de la barra de tareas sin robar el foco."""
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class FlashInfo(ctypes.Structure):
+                _fields_ = [("cbSize", wintypes.UINT), ("hwnd", wintypes.HWND), ("dwFlags", wintypes.DWORD),
+                            ("uCount", wintypes.UINT), ("dwTimeout", wintypes.DWORD)]
+
+            hwnd = ctypes.windll.user32.FindWindowW(None, APP_TITLE)
+            if hwnd:
+                info = FlashInfo(ctypes.sizeof(FlashInfo), hwnd, 0x2 | 0xC, 8, 0)
+                ctypes.windll.user32.FlashWindowEx(ctypes.byref(info))
+            ctypes.windll.user32.MessageBeep(0x40)
+        except Exception:  # noqa: BLE001
+            write_log("aviso: " + traceback.format_exc())
+        return {"ok": True}
+
     def play(self, ignore_memory: bool = False, ignore_status: bool = False,
              confirm_no_user: bool = False) -> dict:
         free = system_info.commit_free_gb()
