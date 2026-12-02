@@ -80,7 +80,7 @@
   }
 
   /* ---------- barra superior y navegacion ---------- */
-  const TABS = [['home', 'home'], ['install', 'download'], ['account', 'user'], ['community', 'globe'], ['repair', 'wrench'], ['support', 'headset'], ['server', 'globe']];
+  const TABS = [['home', 'home'], ['install', 'download'], ['repair', 'wrench'], ['server', 'globe'], ['community', 'globe'], ['account', 'user'], ['support', 'headset']];
   function renderChrome() {
     const tabs = $('tabs'); tabs.replaceChildren();
     for (const [key, icon] of TABS) {

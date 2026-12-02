@@ -2,7 +2,7 @@
 'use strict';
 window.I18N = {
   es: {
-    'nav.home': 'Inicio', 'nav.install': 'Instalación', 'nav.account': 'Cuenta', 'nav.repair': 'Reparar',
+    'nav.home': 'Inicio', 'nav.install': 'Instalación', 'nav.account': 'Perfil', 'nav.repair': 'Reparar',
     'nav.support': 'Soporte', 'nav.server': 'Servidor',
     'music.on': 'Silenciar música', 'music.off': 'Activar música', 'win.min': 'Minimizar', 'win.close': 'Cerrar',
     'home.title': 'Inicio', 'home.sub': 'Gestiona tu juego, tu cuenta y las opciones de lanzamiento',
@@ -99,7 +99,7 @@ window.I18N = {
     'err.generic': 'Algo ha fallado. Prueba otra vez o usa Archivos para soporte.'
   },
   en: {
-    'nav.home': 'Home', 'nav.install': 'Install', 'nav.account': 'Account', 'nav.repair': 'Repair',
+    'nav.home': 'Home', 'nav.install': 'Install', 'nav.account': 'Profile', 'nav.repair': 'Repair',
     'nav.support': 'Support', 'nav.server': 'Server',
     'music.on': 'Mute music', 'music.off': 'Play music', 'win.min': 'Minimize', 'win.close': 'Close',
     'home.title': 'Home', 'home.sub': 'Manage your game, your account and launch options',
