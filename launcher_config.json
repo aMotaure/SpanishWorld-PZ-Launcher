@@ -364,7 +364,7 @@
     "tiktok": "https://www.tiktok.com/@spanishworldserver"
   },
   "remote_config_url": "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Launcher/main/launcher_config.json",
-  "sequence": 8,
+  "sequence": 9,
   "approved_jars": {
     "VanillaCameraExpansion": {
       "workshop_id": "3817699144",
@@ -434,7 +434,7 @@
       ]
     }
   },
-  "signed_at": "2026-12-02T09:09:32Z",
+  "signed_at": "2026-12-02T09:57:26Z",
   "order_rules": {
     "chains": [
       [
@@ -494,5 +494,8 @@
         18
       ]
     }
+  },
+  "account_check": {
+    "from_status": true
   }
 }

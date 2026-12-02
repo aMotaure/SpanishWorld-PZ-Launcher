@@ -127,6 +127,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .acc__status--ok { color: var(--green); background: rgba(57, 255, 138, .08); }
 .acc__status--bad_password { color: var(--red); background: rgba(255, 77, 109, .08); }
 .acc__status--no_user { color: var(--cyan); background: rgba(35, 229, 255, .08); }
+.acc:not(.acc--big) { gap: 4px; }
+.acc:not(.acc--big) .acc__status { padding: 1px 8px; font-size: 11px; }
 .smallbtn { height: 30px; padding: 0 14px; border-radius: 7px; font: 700 12.5px "Outfit"; color: #fff;
   background: linear-gradient(135deg, var(--vio3), var(--vio2)); border: 1px solid var(--vio4); box-shadow: 0 0 8px rgba(107, 25, 195, .6); }
 .smallbtn:hover { box-shadow: 0 0 14px rgba(124, 37, 195, .9); }
