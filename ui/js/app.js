@@ -135,7 +135,7 @@
 
   function communityNav() {
     const items = [['map','community.map'], ['ranking','community.ranking'], ['profile','community.profile'], ['rules','community.rules'], ['suggestions','community.suggestions']];
-    return h('div', { class: 'mods__filters' }, items.map(([key,label]) => h('button', { type: 'button', class: S.communitySection === key ? 'is-on' : '', text: t(label), on: { click: () => { S.communitySection = key; loadCommunity(); } } })));
+    return h('nav', { class: 'community__nav' }, items.map(([key,label]) => h('button', { type: 'button', class: S.communitySection === key ? 'is-on' : '', text: t(label), on: { click: () => { S.communitySection = key; loadCommunity(); } } })));
   }
 
   function viewRanking() {
@@ -254,7 +254,8 @@
 
   function viewCommunity() {
     let body = S.communitySection === 'map' ? viewMap() : S.communitySection === 'ranking' ? viewRanking() : S.communitySection === 'profile' ? viewProfile() : S.communitySection === 'rules' ? viewRules() : viewSuggestions();
-    return h('div', { class: 'community' }, S.communitySection === 'map' ? null : comHead(S.communitySection), communityNav(), body);
+    return h('div', { class: 'community' }, communityNav(), h('div', { class: 'community__main' },
+      S.communitySection === 'map' ? null : comHead(S.communitySection), h('div', { class: 'community__body community__body--' + S.communitySection }, body)));
   }
 
   async function loadSuggestions(andRender = true) { S.suggestions = await call('suggestions_list'); if (andRender) render(); }

@@ -580,3 +580,21 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .community-grid .panel { display: flex; flex-direction: column; overflow: hidden; }
 .community-grid .panel__body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--vio2) transparent; }
 .community, .community-grid, .rules, .dos__bars { scrollbar-width: thin; scrollbar-color: var(--vio2) transparent; }
+
+.community { height: 100%; display: grid; grid-template-columns: 148px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; overflow: hidden; }
+.community__nav { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: rgba(16, 9, 29, .9); border: 1px solid rgba(124, 37, 195, .7); }
+.community__nav button { text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--txt2); font: 700 13px "Outfit"; cursor: pointer; }
+.community__nav button:hover { color: var(--txt); border-color: rgba(43, 241, 254, .4); }
+.community__nav button.is-on { color: var(--txt); background: rgba(124, 37, 195, .55); border-color: var(--cyan); box-shadow: 0 0 10px rgba(43, 241, 254, .3); }
+.community__main { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.community__main .com-head { flex: none; height: 78px; }
+.community__body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--vio2) transparent; }
+.community__body > * { min-width: 0; }
+.community .community-grid { height: 100%; max-height: none; overflow: hidden; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+.community__body--ranking { overflow: hidden; }
+.community .rules { max-height: none; overflow: visible; }
+.community__body--map { overflow: hidden; }
+.community__body--map .srvmap-wrap { height: 100%; }
+.community__body--map .srvmap { flex: 1; height: auto; min-height: 0; }
+.community__body > .panel { min-height: 100%; }
+
