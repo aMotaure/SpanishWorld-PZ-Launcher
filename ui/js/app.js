@@ -117,11 +117,20 @@
 
   async function loadCommunity() {
     if (S.communitySection === 'ranking') S.ranking = await call('community_ranking');
-    else if (S.communitySection === 'profile') S.profile = await call('community_profile', (S.data.account || {}).username || '');
+    else if (S.communitySection === 'profile') S.profile = await call('community_profile', '');
     else if (S.communitySection === 'rules') S.rules = await call('community_rules');
     else await loadSuggestions(false);
     render();
   }
+
+  const COM_HEAD = { ranking: ['assets/com_clasificacion.webp', 'community.ranking'], profile: ['assets/com_ficha.webp', 'community.profile'],
+    rules: ['assets/com_normas.webp', 'community.rules'], suggestions: ['assets/com_sugerencias.webp', 'community.suggestions'] };
+  const MEDALS = ['assets/com_medalla_oro.webp', 'assets/com_medalla_plata.webp', 'assets/com_medalla_bronce.webp'];
+  function comHead(section) {
+    const [src, key] = COM_HEAD[section] || COM_HEAD.suggestions;
+    return h('div', { class: 'com-head' }, h('img', { src, alt: '' }), h('h2', { text: t(key) }));
+  }
+  function comEmpty(text) { return h('div', { class: 'com-empty' }, h('img', { src: 'assets/com_vacio.webp', alt: '' }), h('p', { class: 'note', text })); }
 
   function communityNav() {
     const items = [['ranking','community.ranking'], ['profile','community.profile'], ['rules','community.rules'], ['suggestions','community.suggestions']];
@@ -133,7 +142,7 @@
     if (!data || data.error) return h('p', { class: 'note', text: t(data && data.error ? 'mods.' + data.error : 'mods.loading') });
     return h('div', { class: 'community-grid' }, Object.entries(data.categorias || {}).map(([key, board]) =>
       h('section', { class: 'panel' }, h('header', { class: 'panel__head' }, h('div', { class: 'panel__titles' }, h('h2', { text: t('rank.' + key) }))),
-        h('div', { class: 'panel__body' }, h('ol', { class: 'rank-list' }, (board.top || []).map((row) => h('li', {}, h('b', { text: '#' + row.posicion }), h('span', { text: row.jugador }), h('em', { text: row.valor })))),
+        h('div', { class: 'panel__body' }, (board.top || []).length ? h('ol', { class: 'rank-list' }, board.top.map((row) => h('li', {}, MEDALS[row.posicion - 1] ? h('img', { class: 'rank-medal', src: MEDALS[row.posicion - 1], alt: '#' + row.posicion }) : h('b', { text: '#' + row.posicion }), h('span', { text: row.jugador }), h('em', { text: row.valor })))) : comEmpty(t('community.empty')),
           board.yo ? h('p', { class: 'note', text: t('rank.you', { pos: board.yo.posicion, value: board.yo.valor }) }) : null))));
   }
 
@@ -143,7 +152,9 @@
     const data = S.profile;
     const body = data && data.ficha ? h('dl', { class: 'profile-stats' }, Object.entries(data.ficha).filter(([k]) => k !== 'jugador').map(([k,v]) => [h('dt', { text: t('rank.' + k) }), h('dd', { text: v })])) : h('p', { class: 'note', text: data && data.error ? t('profile.' + data.error) : t('mods.loading') });
     const toggle = data && data.propia ? ghostButton(data.visible ? t('profile.hide') : t('profile.show'), 'shield', async () => { await call('community_visibility', !data.visible); S.profile = await call('community_profile', input.value.trim()); render(); }) : null;
-    return panel('', 'user', t('community.profile'), '', h('div', { class: 'field__box' }, input), find, toggle, body);
+    const name = (data && data.ficha && data.ficha.jugador) || (S.data.account || {}).username || '?';
+    const avatar = h('div', { class: 'com-avatar' }, h('span', { text: name.slice(0, 1).toUpperCase() }), h('img', { src: 'assets/com_marco.webp', alt: '' }));
+    return panel('', 'user', t('community.profile'), '', h('div', { class: 'com-profile' }, avatar, h('div', { class: 'com-profile__side' }, h('div', { class: 'field__box' }, input), find, toggle)), body);
   }
 
   function viewRules() {
@@ -160,7 +171,7 @@
 
   function viewCommunity() {
     let body = S.communitySection === 'ranking' ? viewRanking() : S.communitySection === 'profile' ? viewProfile() : S.communitySection === 'rules' ? viewRules() : viewSuggestions();
-    return h('div', { class: 'community' }, communityNav(), body);
+    return h('div', { class: 'community' }, comHead(S.communitySection), communityNav(), body);
   }
 
   async function loadSuggestions(andRender = true) { S.suggestions = await call('suggestions_list'); if (andRender) render(); }
@@ -195,7 +206,7 @@
           yo.staff ? h('button', { type: 'button', text: t('mods.delete'), on: { click: async () => { await call('suggestions_delete', m.id, null); loadSuggestions(); } } }) : null))));
     return h('div', { class: 'mods' }, notice, panel('p-mods', 'globe', t('mods.title'), t('mods.sub'),
       !yo.puede ? h('p', { class: 'mods__hours', text: t('mods.hours', { have: Math.floor(yo.horas), need: yo.min_horas }) }) : null,
-      h('div', { class: 'mods__propose' }, url, propose), filters, h('div', { class: 'mods__grid' }, cards)));
+      h('div', { class: 'mods__propose' }, url, propose), filters, h('div', { class: 'mods__grid' }, cards.length ? cards : comEmpty(t('community.empty')))));
   }
 
   /* ---------- INICIO ---------- */

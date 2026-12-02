@@ -534,3 +534,17 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .modcard details { position: relative; }.modcomments { padding: 6px 2px; }.modcomments p { margin: 4px 0; color: var(--txt2); font: 500 10px "Outfit"; }
 @media (max-width: 900px) { .mods__grid { grid-template-columns: 1fr; } }
 .community{display:grid;gap:12px;min-height:0}.community-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;overflow:auto;max-height:510px}.rank-list{margin:0;padding-left:22px}.rank-list li{display:grid;grid-template-columns:42px 1fr auto;gap:8px;padding:3px}.rank-list em{color:var(--cyan)}.profile-stats{display:grid;grid-template-columns:1fr auto;gap:8px 20px}.profile-stats dt,.profile-stats dd{margin:0}.rules{overflow:auto;max-height:430px;white-space:normal}.rules h3{color:var(--cyan)}
+.community { height: 100%; align-content: start; grid-auto-rows: min-content; overflow: auto; gap: 8px; }
+.community .community-grid { max-height: 365px; }
+.community .rules { max-height: 300px; }
+.com-head { position: relative; height: 92px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(43, 241, 254, .35); }
+.com-head img { width: 100%; height: 100%; object-fit: cover; object-position: right center; display: block; }
+.com-head h2 { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); font: 800 24px "Outfit"; text-shadow: 0 2px 10px #000; }
+.rank-medal { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.com-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.com-empty img { width: 96px; height: 96px; border-radius: 12px; mix-blend-mode: screen; }
+.com-profile { display: flex; align-items: center; gap: 14px; }
+.com-profile__side { display: flex; flex-direction: column; gap: 7px; flex: 1; min-width: 0; }
+.com-avatar { position: relative; width: 104px; height: 104px; flex: none; }
+.com-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; }
+.com-avatar span { position: absolute; inset: 0; display: grid; place-items: center; font: 800 40px "Outfit"; color: var(--cyan); }

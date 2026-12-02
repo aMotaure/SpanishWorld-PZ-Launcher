@@ -50,6 +50,12 @@ for (const name of ['community_ranking', 'community_profile', 'community_visibil
   assert.ok(calls.has(name), 'falta contrato de comunidad: ' + name);
 }
 assert.ok(/community_available/.test(app), 'Comunidad no depende de account_check');
+for (const asset of ['com_sugerencias.webp', 'com_clasificacion.webp', 'com_ficha.webp', 'com_normas.webp',
+  'com_medalla_oro.webp', 'com_medalla_plata.webp', 'com_medalla_bronce.webp', 'com_marco.webp', 'com_vacio.webp']) {
+  assert.ok(app.includes(asset), 'falta recurso de comunidad: ' + asset);
+}
+assert.ok(!app.includes('com_muerte.webp'), 'com_muerte no debe usarse en el launcher');
+assert.ok(/community_profile',\s*''/.test(app), 'la ficha propia no se solicita directamente con la cuenta verificada');
 assert.ok(!/innerHTML[^\n]*normas|normas[^\n]*innerHTML/i.test(app), 'Normas usa innerHTML');
 assert.ok(/suggestions_available/.test(app), 'la pestaña Sugerencias no depende de account_check');
 assert.ok(/preview_data/.test(app), 'la interfaz no usa miniaturas data: entregadas por Python');
