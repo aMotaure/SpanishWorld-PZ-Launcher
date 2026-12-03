@@ -1009,25 +1009,13 @@ for _name in ("start_install", "get_progress", "save_account", "play", "get_repa
     setattr(Api, _name, _english_wrapper(getattr(Api, _name)))
 
 
-def center_window() -> None:
-    """Centra la ventana en el area de trabajo del monitor principal, sin robar el foco."""
+def primary_screen():
+    """El monitor principal es el que empieza en 0,0. Sin el, la ventana puede abrirse en cualquier sitio."""
     try:
-        import ctypes
-        from ctypes import wintypes
-
-        user32 = ctypes.windll.user32
-        user32.FindWindowW.restype = wintypes.HWND
-        hwnd = user32.FindWindowW(None, APP_TITLE)
-        area, rect = wintypes.RECT(), wintypes.RECT()
-        if not (hwnd and user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0)
-                and user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect))):
-            return
-        width, height = rect.right - rect.left, rect.bottom - rect.top
-        x = area.left + max(0, (area.right - area.left - width) // 2)
-        y = area.top + max(0, (area.bottom - area.top - height) // 2)
-        user32.SetWindowPos(wintypes.HWND(hwnd), None, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)
+        return next((x for x in webview.screens if x.x == 0 and x.y == 0), None)
     except Exception:  # noqa: BLE001
-        write_log("centrar ventana: " + traceback.format_exc())
+        write_log("pantallas: " + traceback.format_exc())
+        return None
 
 
 def main() -> None:
@@ -1055,8 +1043,7 @@ def main() -> None:
     window = webview.create_window(
         APP_TITLE, url=resource("ui", "index.html"), js_api=api,
         width=round(height * 1100 / 752), height=height, resizable=False, frameless=True, easy_drag=False,
-        background_color="#07040F")
-    window.events.shown += center_window
+        background_color="#07040F", screen=primary_screen())
     api._window = window
     window.events.closed += api._reveal_game  # cerrar el launcher (o Alt+F4) nunca deja el juego oculto
     if "--selftest" in sys.argv:
