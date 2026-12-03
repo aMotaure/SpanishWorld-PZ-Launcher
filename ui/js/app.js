@@ -139,6 +139,14 @@
     return h('nav', { class: 'community__nav' }, items.map(([key,label]) => h('button', { type: 'button', class: S.communitySection === key ? 'is-on' : '', text: t(label), on: { click: () => { S.communitySection = key; loadCommunity(); } } })));
   }
 
+  async function openPlayer(name) {
+    S.communitySection = 'profile';
+    S.profile = null;
+    render();
+    S.profile = await call('community_profile', name);
+    render();
+  }
+
   function viewRanking() {
     const data = S.ranking;
     if (!data || data.error) return h('p', { class: 'note', text: t(data && data.error ? 'mods.' + data.error : 'mods.loading') });
@@ -147,7 +155,8 @@
     const me = ((S.data.account || {}).username || '').toLowerCase();
     return h('div', { class: 'community-grid community-grid--' + Math.min(boards.length, 5) }, boards.map(([key, board]) =>
       h('section', { class: 'board' }, h('h3', { text: t('rank.' + key) }),
-        h('ol', { class: 'rank-list' }, (board.top || []).map((row) => h('li', { class: row.jugador.toLowerCase() === me ? 'is-me' : '' },
+        h('ol', { class: 'rank-list' }, (board.top || []).map((row) => h('li', { class: row.jugador.toLowerCase() === me ? 'is-me' : '', tabindex: '0', role: 'button', title: t('rank.open'),
+          on: { click: () => openPlayer(row.jugador), keydown: (e) => { if (e.key === 'Enter') openPlayer(row.jugador); } } },
           MEDALS[row.posicion - 1] ? h('img', { class: 'rank-medal', src: MEDALS[row.posicion - 1], alt: '#' + row.posicion }) : h('b', { text: row.posicion }),
           h('span', { text: row.jugador, title: row.jugador }), h('em', { text: num(row.valor) })))),
         h('p', { class: 'board__you', text: board.yo ? t('rank.you', { pos: board.yo.posicion, value: num(board.yo.valor) }) : t('rank.notYet') }))));

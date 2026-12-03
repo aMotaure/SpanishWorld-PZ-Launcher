@@ -740,4 +740,5 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   .dos__two { grid-template-columns: minmax(390px, .75fr) 1.25fr; }
   .dos__groups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-
+.rank-list li[role="button"] { cursor: pointer; }
+.rank-list li[role="button"]:hover, .rank-list li[role="button"]:focus-visible { background: rgba(57, 214, 255, .16); outline: none; }
