@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 import xml.etree.ElementTree as ET
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, ROOT)
+from .. import collection, steam
 
-from swl import collection, steam  # noqa: E402
+
+def _ids(base: str) -> set[str]:
+    out = set()
+    for sub in ("", "common", *[d for d in os.listdir(base) if d.startswith("42")]):
+        info = os.path.join(base, sub, "mod.info")
+        if os.path.isfile(info):
+            with open(info, encoding="utf-8", errors="replace") as f:
+                out.update(m.strip().lower() for m in re.findall(r"(?im)^\s*id\s*=\s*(.+?)\s*$", f.read()))
+    return out
 
 
 def media_roots(cfg: dict) -> list[str]:
@@ -18,6 +24,7 @@ def media_roots(cfg: dict) -> list[str]:
     libs = steam.get_libraries(steam.get_steam_path())
     game = next(p for p in (os.path.join(lib, "steamapps", "common", "ProjectZomboid") for lib in libs) if os.path.isdir(os.path.join(p, "media", "scripts")))
     roots = [os.path.join(game, "media")]
+    wanted = {str(m).lstrip("\\").lower() for m in cfg.get("server_mods") or []}
     status = steam.workshop_status(libs, collection.items(cfg["collection_id"]))
     for wid in status:
         path = status[wid].path
@@ -26,6 +33,8 @@ def media_roots(cfg: dict) -> list[str]:
             continue
         for mod in sorted(os.listdir(mods)):
             base = os.path.join(mods, mod)
+            if wanted and not (_ids(base) & wanted):
+                continue
             versions = sorted((d for d in os.listdir(base) if re.fullmatch(r"42(\.\d+)*", d)),
                               key=lambda v: [int(x) for x in v.split(".")])
             for sub in ["", "common", *versions]:
