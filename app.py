@@ -157,6 +157,8 @@ class Api:
                         cur = {"xms": xms // 1024, "xmx": xmx // 1024}
                 except (OSError, ValueError):
                     pass
+            if st.get("xms") and st.get("xmx") and not ram.validate(st["xms"], st["xmx"], plan):
+                cur = {"xms": st["xms"], "xmx": st["xmx"]}
                 zs = zombiebuddy.status(game, libs, self._cfg)
                 zb_ok, zb_ver = zs.installed, zs.installed_version
             srv = self._cfg["server"]
@@ -333,6 +335,28 @@ class Api:
         account.save_settings(st)
         for line in ctx.log:
             write_log("install: " + line)
+
+    def save_ram(self, xms, xmx) -> dict:
+        """Fija la memoria elegida: se guarda en el launcher y se escribe en el juego."""
+        try:
+            xms, xmx = int(xms), int(xmx)
+            plan = ram.recommend(self._system().ram_gb, self._cfg)
+            error = ram.validate(xms, xmx, plan)
+            if error:
+                return {"ok": False, "error": error}
+            st = account.load_settings()
+            st["xms"], st["xmx"] = xms, xmx
+            account.save_settings(st)
+            game = st.get("game_dir")
+            if not (game and steam.is_valid_game_dir(game)):
+                game = steam.find_game(steam.get_libraries(steam.get_steam_path()))
+            if game:
+                ram.apply(game, xms, xmx, BackupSession())
+            write_log(f"ram fijada: {xms}-{xmx} GB")
+            return {"ok": True, "applied": bool(game)}
+        except Exception as exc:  # noqa: BLE001
+            write_log("save_ram: " + traceback.format_exc())
+            return {"ok": False, "error": str(exc)}
 
     def get_progress(self) -> dict:
         with self._lock:

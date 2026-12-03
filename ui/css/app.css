@@ -742,3 +742,5 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 }
 .rank-list li[role="button"] { cursor: pointer; }
 .rank-list li[role="button"]:hover, .rank-list li[role="button"]:focus-visible { background: rgba(57, 214, 255, .16); outline: none; }
+
+.ramrow .ghostbtn { white-space: nowrap; }

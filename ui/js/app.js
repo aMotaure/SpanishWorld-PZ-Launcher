@@ -738,6 +738,10 @@
       h('div', { class: 'ramrow' },
         h('label', { class: 'ramrow__item' }, ico('ram'), h('span', { text: t('adv.min') }), selMin),
         h('label', { class: 'ramrow__item' }, ico('ram'), h('span', { text: t('adv.max') }), selMax),
+        ghostButton(t('adv.save'), 'check', async () => {
+          const res = await call('save_ram', S.ram.xms, S.ram.xmx);
+          if (res && res.ok) { toast(t('adv.saved', { xms: S.ram.xms, xmx: S.ram.xmx }), 'ok'); refresh(); } else toast((res && res.error) || t('err.generic'), 'bad');
+        }, 'ghostbtn--small'),
         h('span', { class: 'badge' }, ico('check'), h('span', { text: t('adv.rec') + ': ' + r.recommended.xms + '-' + r.recommended.xmx + ' GB' }))),
       r.low_ram ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.low') }))
         : h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('adv.tip') })),
