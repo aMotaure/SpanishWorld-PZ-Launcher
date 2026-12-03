@@ -16,8 +16,26 @@ IMAGE_HOSTS = {"i.ytimg.com", "images.steamusercontent.com", "steamuserimages-a.
 
 
 class Client:
-    def __init__(self, base_url: str, username: str, pwd_hash: str, timeout: float = 6):
+    def __init__(self, base_url: str, username: str, pwd_hash: str, timeout: float = 6, cache: Path | None = None):
         self.base_url, self.username, self._hash, self.timeout = base_url.rstrip("/"), username, pwd_hash, timeout
+        self.cache = cache
+
+    def _saved(self, path: str, extra: dict | None = None):
+        """Si el servicio no responde, lo ultimo que se vio de esa pagina."""
+        value = self._post(path) if extra is None else self._post(path, extra)
+        if self.cache is None or value is None:
+            return value
+        key = json.dumps([self.username.casefold(), path, extra], ensure_ascii=False)
+        target = self.cache / (hashlib.sha256(key.encode("utf-8")).hexdigest() + ".json")
+        try:
+            if value.get("error") in {"rate_limited", "unavailable"}:
+                return json.loads(target.read_text(encoding="utf-8")) if target.is_file() else value
+            if "error" not in value and value.get("result", "ok") == "ok":
+                self.cache.mkdir(parents=True, exist_ok=True)
+                target.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+        return value
 
     def _post(self, path: str, extra: dict | None = None):
         parts = urlsplit(self.base_url)
@@ -40,19 +58,19 @@ class Client:
         except Exception:
             return {"error": "unavailable"}
 
-    def list(self): return self._post("/v1/mods/lista")
+    def list(self): return self._saved("/v1/mods/lista")
     def propose(self, url): return self._post("/v1/mods/proponer", {"url": url})
     def vote(self, mod_id, vote): return self._post("/v1/mods/votar", {"id": mod_id, "voto": vote})
     def comment(self, mod_id, text): return self._post("/v1/mods/comentar", {"id": mod_id, "texto": text})
     def state(self, mod_id, state, reason): return self._post("/v1/mods/estado", {"id": mod_id, "estado": state, "motivo": reason})
     def delete(self, mod_id=None, comment_id=None):
         return self._post("/v1/mods/borrar", {"id": mod_id} if mod_id is not None else {"comentario_id": comment_id})
-    def ranking(self): return self._post("/v1/clasificacion")
-    def profile(self, player): return self._post("/v1/ficha", {"jugador": player})
+    def ranking(self): return self._saved("/v1/clasificacion")
+    def profile(self, player): return self._saved("/v1/ficha", {"jugador": player})
     def visibility(self, show): return self._post("/v1/ficha/visibilidad", {"mostrar": bool(show)})
-    def rules(self): return self._post("/v1/normas")
+    def rules(self): return self._saved("/v1/normas")
     def online(self): return self._post("/v1/conectados")
-    def news(self): return self._post("/v1/novedades")
+    def news(self): return self._saved("/v1/novedades")
 
 
 def preview_data_url(url: str, cache: Path | None = None) -> str | None:

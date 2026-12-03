@@ -5,6 +5,7 @@ from __future__ import annotations
 import concurrent.futures
 import datetime
 import os
+from pathlib import Path
 import re
 import sys
 import threading
@@ -409,7 +410,8 @@ class Api:
         st = account.load_settings(); pwd_hash = account.get_pwd_hash(st)
         if not (base and st.get("username") and pwd_hash):
             return None
-        return suggestions.Client(base, st["username"], pwd_hash)
+        cache = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SpanishWorldLauncher" / "comunidad"
+        return suggestions.Client(base, st["username"], pwd_hash, cache=cache)
 
     def suggestions_list(self):
         client = self._suggestions_client()
