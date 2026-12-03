@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import threading
+from pathlib import Path
 
 from .build import Builder
 from .resolver import Index, media_roots
@@ -12,6 +14,31 @@ class AvatarService:
         self._cfg = cfg
         self._builder: Builder | None = None
         self._lock = threading.Lock()
+        self._warming = False
+
+    def _index(self) -> Index:
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SpanishWorldLauncher"
+        return Index.cached(media_roots(self._cfg), base / "avatar-index.json")
+
+    def prepare(self) -> None:
+        with self._lock:
+            if self._builder is None:
+                self._builder = Builder(self._index())
+
+    def warm(self) -> None:
+        with self._lock:
+            if self._builder is not None or self._warming:
+                return
+            self._warming = True
+
+        def run() -> None:
+            try:
+                self.prepare()
+            finally:
+                with self._lock:
+                    self._warming = False
+
+        threading.Thread(target=run, daemon=True, name="avatar-index").start()
 
     def scene(self, ficha: dict) -> dict:
         worn = ficha.get("prendas") or ficha.get("ropa") or []
@@ -19,5 +46,5 @@ class AvatarService:
             return {"ok": False, "error": "sin_ropa"}
         with self._lock:
             if self._builder is None:
-                self._builder = Builder(Index(media_roots(self._cfg)))
+                self._builder = Builder(self._index())
             return {"ok": True, **self._builder.scene(worn, ficha.get("aspecto"))}

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import re
+import json
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from .. import modorder, steam
 
@@ -31,6 +33,9 @@ class Index:
         self.files: dict[str, str] = {}
         self.items: dict[str, dict[str, str]] = {}
         self.names: dict[str, str] = {}
+        self._build(roots)
+
+    def _build(self, roots: list[str]) -> None:
         for media in roots:
             for sub in ("models_x", "textures", "clothing", "anims_x", "hairstyles"):
                 top = os.path.join(media, sub)
@@ -40,6 +45,44 @@ class Index:
                         self.files[os.path.relpath(full, media).replace("\\", "/").lower()] = full
             self._scripts(os.path.join(media, "scripts"))
             self._names(os.path.join(media, "lua", "shared", "Translate", "EN"))
+
+    @staticmethod
+    def _signature(roots: list[str]) -> list[list[object]]:
+        signature = []
+        for root in roots:
+            path = os.path.normcase(os.path.abspath(root))
+            try:
+                stamp = os.stat(path).st_mtime_ns
+            except OSError:
+                stamp = 0
+            signature.append([path, stamp])
+        return signature
+
+    @classmethod
+    def cached(cls, roots: list[str], cache_path: str | Path) -> "Index":
+        cache = Path(cache_path)
+        signature = cls._signature(roots)
+        try:
+            saved = json.loads(cache.read_text(encoding="utf-8"))
+            if saved.get("version") == 1 and saved.get("signature") == signature:
+                result = cls.__new__(cls)
+                result.files = saved["files"]
+                result.items = saved["items"]
+                result.names = saved["names"]
+                return result
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        result = cls(roots)
+        payload = {"version": 1, "signature": signature, "files": result.files,
+                   "items": result.items, "names": result.names}
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            temporary = cache.with_suffix(cache.suffix + ".tmp")
+            temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            os.replace(temporary, cache)
+        except OSError:
+            pass
+        return result
 
     def _scripts(self, top: str) -> None:
         for folder, _, files in os.walk(top):

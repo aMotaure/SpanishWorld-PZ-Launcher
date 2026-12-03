@@ -12,6 +12,7 @@ out.mkdir(parents=True, exist_ok=True)
 errors, shots = [], []
 VIEWS = ["home", "install", "repair", "server", "community", "account", "support"]
 SECTIONS = ["map", "ranking", "profile", "rules", "suggestions"]
+VIEWPORTS = [{"width": 1100, "height": 752}, {"width": 1920, "height": 1080}, {"width": 2560, "height": 1440}]
 
 OVERFLOW = """() => {
   const bad = [];
@@ -27,7 +28,7 @@ OVERFLOW = """() => {
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="msedge", headless=True, args=["--allow-file-access-from-files"])
-    page = browser.new_page(viewport={"width": 1100, "height": 752})
+    page = browser.new_page(viewport=VIEWPORTS[0])
     page.on("requestfailed", lambda r: errors.append("falta " + r.url.split("/ui/")[-1][:80]))
     page.on("pageerror", lambda exc: errors.append(str(exc)[:200]))
     page.on("console", lambda msg: errors.append(msg.text[:200]) if msg.type == "error" else None)
@@ -72,9 +73,14 @@ with sync_playwright() as p:
                 snap(f"05_com_{i}_{SECTIONS[i] if i < len(SECTIONS) else i}")
         else:
             snap(f"{VIEWS.index(view) + 1:02d}_{view}")
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    page.locator('[data-view="home"]').first.click()
-    snap("08_completa_inicio")
+    for viewport in VIEWPORTS[1:]:
+        width, height = viewport["width"], viewport["height"]
+        page.set_viewport_size(viewport)
+        for view in VIEWS:
+            page.locator(f'[data-view="{view}"]').first.click()
+            if view == "community":
+                page.locator(".community__nav button").nth(2).click()
+            snap(f"08_{width}x{height}_{view}")
     page.set_viewport_size({"width": 1100, "height": 752})
     page.locator("#lang-en").click() if page.locator("#lang-en").count() else page.get_by_text("EN", exact=True).click()
     page.wait_for_timeout(900)

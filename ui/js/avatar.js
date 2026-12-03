@@ -6,8 +6,9 @@
     'void main(){ vn = r * n; vt = t; gl_Position = m * vec4(p, 1.0); }';
   const FS = 'precision mediump float; uniform sampler2D s; uniform float flat_; varying vec3 vn; varying vec2 vt;' +
     'void main(){ vec4 c = texture2D(s, vt); if (flat_ > 0.5) { gl_FragColor = c; return; } if (c.a < 0.35) discard;' +
-    'float key = abs(dot(normalize(vn), normalize(vec3(0.25, 0.45, 0.85))));' +
-    'gl_FragColor = vec4(c.rgb * (0.72 + 0.38 * key), 1.0); }';
+    'vec3 nn=normalize(vn); float key=max(0.0,dot(nn,normalize(vec3(0.35,0.65,0.7))));' +
+    'float fill=max(0.0,dot(nn,normalize(vec3(-0.7,0.2,0.45)))); float rim=pow(1.0-abs(nn.z),2.5);' +
+    'vec3 lit=c.rgb*(0.62+0.38*key+0.12*fill)+vec3(0.05,0.16,0.2)*rim; gl_FragColor=vec4(lit,c.a); }';
   const LIMITS = { zoom: [0.9, 1.5], pitch: [-0.05, 0.4] };
   const HOME = { yaw: 0.3, pitch: 0.14, zoom: 1 };
 
@@ -49,7 +50,7 @@
     cv.width = 256; cv.height = 256;
     const g = cv.getContext('2d');
     const glow = g.createRadialGradient(128, 128, 10, 128, 128, 126);
-    glow.addColorStop(0, 'rgba(4, 2, 10, 0.9)'); glow.addColorStop(0.28, 'rgba(34, 110, 150, 0.85)');
+    glow.addColorStop(0, 'rgba(2, 2, 7, 0.96)'); glow.addColorStop(0.2, 'rgba(10, 35, 48, 0.9)'); glow.addColorStop(0.28, 'rgba(34, 110, 150, 0.85)');
     glow.addColorStop(0.75, 'rgba(57, 214, 255, 0.42)'); glow.addColorStop(1, 'rgba(36, 190, 235, 0)');
     g.fillStyle = glow; g.fillRect(0, 0, 256, 256);
     g.strokeStyle = 'rgba(120, 235, 255, 0.95)'; g.lineWidth = 3;
@@ -79,6 +80,8 @@
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       return tex;
     }
     const F = 0.46;
@@ -94,7 +97,7 @@
       let anim = view.anims[view.anim] || view.anims.quieto;
       if (!anim) return null;
       let at = Math.max(0, seconds - view.start);
-      if (!anim.loop && at > anim.seconds) { view.anim = 'quieto'; view.start = seconds; anim = view.anims.quieto; at = 0; if (view.onIdle) view.onIdle(); }
+      if (!anim.loop && at > anim.seconds) { view.anim = 'quieto'; view.start = seconds; anim = view.anims.quieto; at = 0; if (view.onPose) view.onPose('quieto'); }
       const n = anim.frames.length;
       const x = n < 2 ? 0 : ((at % anim.seconds) / anim.seconds) * (n - 1);
       const a = anim.frames[Math.floor(x)], b = anim.frames[Math.min(n - 1, Math.floor(x) + 1)], f = x - Math.floor(x);
@@ -136,7 +139,11 @@
 
     function draw(now) {
       const seconds = (now === undefined ? performance.now() : now) / 1000;
-      const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
+      const cssWidth = canvas.clientWidth || 1, cssHeight = canvas.clientHeight || 1;
+      const displayed = canvas.getBoundingClientRect();
+      const appScale = displayed.width / cssWidth || 1;
+      const pixelRatio = Math.min(2.5, Math.max(1, (window.devicePixelRatio || 1) * appScale));
+      const w = Math.round(cssWidth * pixelRatio), h = Math.round(cssHeight * pixelRatio);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       gl.clearColor(0, 0, 0, 0);
@@ -144,7 +151,9 @@
       gl.enable(gl.DEPTH_TEST);
       const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cx = Math.cos(view.pitch), sx = Math.sin(view.pitch);
       const r = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
-      const k = view.zoom * 1.52, kx = k * h / w, c = 0.48;
+      const frame = view.anim === 'sentado' ? { scale: 1.78, center: 0.32 } :
+        (view.anim === 'saludar' || view.anim === 'militar' || view.anim === 'aplaudir') ? { scale: 1.68, center: 0.49 } : { scale: 1.82, center: 0.49 };
+      const k = view.zoom * frame.scale, kx = k * h / w, c = frame.center;
       const ty = -(r[4] * c), tz = -(r[5] * c);
       gl.uniformMatrix3fv(ur, false, r);
       gl.uniformMatrix4fv(um, false, [
@@ -161,14 +170,18 @@
       for (const part of view.parts) { if (m) skin(part, m); paint(part); }
     }
 
-    let lastFrame = 0;
+    let lastFrame = 0, lastTick = 0;
     function tick(now) {
       if (!canvas.isConnected || !view.parts.length) { view.running = false; return; }
+      if (view.auto && lastTick) view.yaw += Math.min(50, now - lastTick) * 0.00016;
+      lastTick = now;
       if (now - lastFrame >= 33) { lastFrame = now; draw(now); }
       requestAnimationFrame(tick);
     }
     function start() { if (!view.running) { view.running = true; requestAnimationFrame(tick); } }
-    function play(name) { if (view.anims[name]) { view.anim = name; view.start = performance.now() / 1000; start(); } }
+    function play(name) { if (view.anims[name]) { view.anim = name; view.start = performance.now() / 1000; if (view.onPose) view.onPose(name); start(); } }
+    function setAuto(enabled) { view.auto = !!enabled; start(); }
+    function setBack(enabled) { view.back = !!enabled; view.yaw = HOME.yaw + (view.back ? Math.PI : 0); draw(); }
 
     async function load(scene) {
       const token = ++view.token;
@@ -204,7 +217,7 @@
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom = clamp(view.zoom * (e.deltaY < 0 ? 1.08 : 0.93), LIMITS.zoom); draw(); }, { passive: false });
     canvas.addEventListener('dblclick', () => { Object.assign(view, HOME); draw(); });
 
-    return { load, draw, play, start, view };
+    return { load, draw, play, start, setAuto, setBack, view };
   }
 
   window.Avatar = { mount };

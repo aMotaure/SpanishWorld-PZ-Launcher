@@ -116,6 +116,7 @@
   }
 
   async function loadCommunity() {
+    if (!S.avatarPreparing) { S.avatarPreparing = true; call('avatar_prepare'); }
     if (S.communitySection === 'map') { render(); return; }
     if (S.communitySection === 'ranking') S.ranking = await call('community_ranking');
     else if (S.communitySection === 'profile') S.profile = await call('community_profile', '');
@@ -190,20 +191,51 @@
   }
 
   const POSES = ['quieto', 'saludar', 'militar', 'aplaudir', 'sentado'];
+  const PROFESSIONS = {
+    unemployed: 'unemployed', occultist: 'occultist', fireofficer: 'fireofficer', policeofficer: 'policeofficer', parkranger: 'parkranger',
+    constructionworker: 'constructionworker', securityguard: 'securityguard', carpenter: 'carpenter', burglar: 'burglar',
+    chef: 'chef', repairman: 'repairman', farmer: 'farmer', fisherman: 'fisherman', doctor: 'doctor', veteran: 'veteran',
+    nurse: 'nurse', lumberjack: 'lumberjack', fitnessinstructor: 'fitnessinstructor', burgerflipper: 'burgerflipper',
+    electrician: 'electrician', engineer: 'engineer', metalworker: 'metalworker', mechanics: 'mechanics'
+  };
+
+  function professionName(value) {
+    if (!value || /^(?:null|undefined)$/i.test(String(value).trim())) return '';
+    const raw = String(value).replace(/^UI_prof_/i, '').replace(/^prof_/i, '').replace(/^Base\./i, '');
+    const id = raw.replace(/[\s_-]/g, '').toLowerCase();
+    if (PROFESSIONS[id]) return t('prof.' + PROFESSIONS[id]);
+    if (!/^(?:UI_prof_|prof_)/i.test(String(value))) return String(value);
+    return raw.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  const profileText = (value) => value && !/^(?:null|undefined)$/i.test(String(value).trim()) ? String(value) : '';
 
   /* El lienzo se conserva entre repintados: el contexto WebGL y el giro no se pierden. */
-  function avatarStage(player) {
+  function avatarStage(f) {
     if (!S.av) {
       const canvas = h('canvas', { class: 'av__canvas' });
       const note = h('p', { class: 'av__note' });
       const poses = h('div', { class: 'av__poses' });
       const hint = h('span', { class: 'av__hint' });
-      S.av = { canvas, note, poses, hint, view: window.Avatar.mount(canvas), key: '', player: '' };
-      S.av.box = h('section', { class: 'av' }, canvas, note, h('div', { class: 'av__bar' }, poses, hint));
+      const identity = h('div', { class: 'av__identity' });
+      const tools = h('div', { class: 'av__tools' });
+      S.av = { canvas, note, poses, hint, identity, tools, view: window.Avatar.mount(canvas), key: '', player: '', pose: 'quieto', auto: false, back: false };
+      S.av.box = h('section', { class: 'av' }, canvas, identity, note, h('div', { class: 'av__bar' }, poses, tools, hint));
     }
     const av = S.av;
+    const player = f.jugador;
+    const meta = [profileText(f.titulo), professionName(f.profesion), profileText(f.faccion)].filter(Boolean).join(' · ');
+    av.identity.replaceChildren(h('h3', { text: player }), meta ? h('p', { text: meta }) : null,
+      profileText(f.descripcion) ? h('span', { text: profileText(f.descripcion) }) : null);
     av.hint.textContent = t('av.hint');
-    av.poses.replaceChildren(...POSES.map((p) => h('button', { type: 'button', text: t('av.pose.' + p), on: { click: () => av.view && av.view.play(p) } })));
+    const refreshControls = () => {
+      av.poses.replaceChildren(...POSES.map((p) => h('button', { type: 'button', class: av.pose === p ? 'is-active' : '', text: t('av.pose.' + p),
+        on: { click: () => { if (av.view) { av.view.play(p); av.pose = p; refreshControls(); } } } })));
+      av.tools.replaceChildren(
+        h('button', { type: 'button', class: av.auto ? 'is-active' : '', text: t('av.auto'), on: { click: () => { av.auto = !av.auto; if (av.view) av.view.setAuto(av.auto); refreshControls(); } } }),
+        h('button', { type: 'button', class: av.back ? 'is-active' : '', text: t(av.back ? 'av.front' : 'av.back'), on: { click: () => { av.back = !av.back; if (av.view) av.view.setBack(av.back); refreshControls(); } } }));
+    };
+    if (av.view) av.view.view.onPose = (pose) => { av.pose = pose; refreshControls(); };
+    refreshControls();
     av.player = player;
     if (av.key !== player) loadAvatar(player);
     setTimeout(() => { if (av.view && av.canvas.isConnected) { av.view.draw(); av.view.start(); } }, 0);
@@ -247,11 +279,8 @@
       h('div', { class: 'dos__bars' }, ids.map(row)));
     const block = (title, ...content) => h('section', { class: 'dos__block' }, h('h4', { text: title }), ...content);
     const chips = (list) => list && list.length ? h('div', { class: 'dos__chips' }, list.map((x) => h('span', { text: x }))) : h('p', { class: 'note', text: t('dos.later') });
-    const head = [f.titulo, f.profesion, f.faccion].filter(Boolean).join(' · ');
     return h('div', { class: 'dos' },
-      h('div', { class: 'dos__head' }, h('div', { class: 'com-avatar' }, h('span', { text: f.jugador.slice(0, 1).toUpperCase() }), h('img', { src: 'assets/com_marco.webp', alt: '' })),
-        h('div', {}, h('h3', { text: f.jugador }), head ? h('p', { text: head }) : null, f.descripcion ? h('p', { class: 'note', text: f.descripcion }) : null)),
-      h('div', { class: 'dos__hero' }, window.Avatar ? avatarStage(f.jugador) : null,
+      h('div', { class: 'dos__hero' }, window.Avatar ? avatarStage(f) : null,
         h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].map((k) => stat(k, f[k])))),
       h('div', { class: 'dos__two' },
         block(t('dos.profile'), radar(levels), h('p', { class: 'dos__sumline', text: t('dos.totals', { levels: totalLevels, maxed }) })),
@@ -1212,11 +1241,17 @@
     for (const ev of ['dragover', 'drop']) document.addEventListener(ev, (e) => e.preventDefault());
     document.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) e.preventDefault(); });
   }
-  /* la interfaz mide 1100x700; se escala para encajar en la ventana sea cual sea el escalado de Windows */
+  /* La escala conserva la legibilidad y el eje sobrante amplía el lienzo lógico para cubrir la ventana. */
   function fit() {
     const sc = Math.min(window.innerWidth / 1100, window.innerHeight / 752);
     const app = $('app');
-    app.style.setProperty('transform', 'translate(' + ((window.innerWidth - 1100 * sc) / 2) + 'px,' + ((window.innerHeight - 752 * sc) / 2) + 'px) scale(' + sc + ')');
+    const logicalWidth = window.innerWidth / sc;
+    const logicalHeight = window.innerHeight / sc;
+    app.style.width = logicalWidth + 'px';
+    app.style.height = logicalHeight + 'px';
+    app.style.setProperty('--app-scale', sc);
+    app.style.setProperty('transform', 'scale(' + sc + ')');
+    if (S.av && S.av.view) S.av.view.draw();
   }
   async function boot() {
     fit(); window.addEventListener('resize', fit);

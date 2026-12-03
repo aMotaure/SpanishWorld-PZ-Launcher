@@ -6,7 +6,7 @@ const assert = require('assert');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const html = read('index.html');
-const js = ['js/app.js', 'js/fx.js', 'js/mock.js', 'js/i18n.js', 'js/icons.js'].map((f) => [f, read(f)]);
+const js = ['js/app.js', 'js/avatar.js', 'js/fx.js', 'js/mock.js', 'js/i18n.js', 'js/icons.js'].map((f) => [f, read(f)]);
 
 // 1. CSP estricta presente y sin 'unsafe-inline' para scripts
 const csp = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1];
@@ -31,6 +31,7 @@ for (const [f, src] of js) {
 // 4. contrato: todas las llamadas existen en el simulador (y en app.py, comprobado por Python)
 const app = js.find(([f]) => f === 'js/app.js')[1];
 const mock = js.find(([f]) => f === 'js/mock.js')[1];
+const avatar = js.find(([f]) => f === 'js/avatar.js')[1];
 const calls = new Set([...app.matchAll(/call\('([a-z_]+)'/g)].map((m) => m[1]));
 for (const c of calls) assert.ok(new RegExp('(^|[^a-z_])' + c + ':', 'm').test(mock), 'el simulador no implementa ' + c);
 assert.ok(calls.has('get_server'), 'la interfaz no usa el endpoint ligero get_server');
@@ -50,8 +51,9 @@ for (const name of ['community_ranking', 'community_profile', 'community_visibil
   assert.ok(calls.has(name), 'falta contrato de comunidad: ' + name);
 }
 assert.ok(/community_available/.test(app), 'Comunidad no depende de account_check');
+assert.ok(calls.has('avatar_prepare'), 'Comunidad no inicia el indice del avatar en segundo plano');
 for (const asset of ['com_sugerencias.webp', 'com_clasificacion.webp', 'com_ficha.webp', 'com_normas.webp',
-  'com_medalla_oro.webp', 'com_medalla_plata.webp', 'com_medalla_bronce.webp', 'com_marco.webp', 'com_vacio.webp']) {
+  'com_medalla_oro.webp', 'com_medalla_plata.webp', 'com_medalla_bronce.webp', 'com_vacio.webp']) {
   assert.ok(app.includes(asset), 'falta recurso de comunidad: ' + asset);
 }
 assert.ok(!app.includes('com_muerte.webp'), 'com_muerte no debe usarse en el launcher');
@@ -85,6 +87,17 @@ assert.ok(/maintenance\.active/.test(app) && app.includes("title: t('notice.main
   'mantenimiento activo no genera un aviso');
 assert.ok(!app.includes('home--notice'), 'Inicio sigue creando una fila propia para los avisos');
 assert.ok(/function topBanner\(d\)/.test(app), 'falta el aviso superior unificado');
+assert.ok(/logicalWidth/.test(app) && /logicalHeight/.test(app), 'fit no amplía el tamaño lógico de #app');
+for (const size of [[1100, 752], [1920, 1080], [2560, 1440]]) {
+  assert.ok(read('tests/recorrido.py').includes(`"width": ${size[0]}, "height": ${size[1]}`), 'recorrido sin viewport ' + size.join('x'));
+}
+for (const key of ['av.auto', 'av.back', 'av.front']) assert.ok(es.includes(key), 'falta texto ' + key);
+assert.ok(/professionName/.test(app) && /UI_prof_/.test(app), 'falta normalización de profesiones');
+assert.ok(/setAuto/.test(app) && /setBack/.test(app), 'faltan controles de giro y espalda');
+assert.ok(/is-active/.test(app), 'los controles del avatar no marcan el activo');
+assert.ok(/devicePixelRatio/.test(avatar) && /pixelRatio/.test(avatar), 'canvas sin resolución adaptada a DPR y escala');
+assert.ok(/LINEAR_MIPMAP_LINEAR/.test(avatar), 'texturas sin filtrado trilineal');
+assert.ok(/setAuto/.test(avatar) && /setBack/.test(avatar), 'visor sin giro automático o vista trasera');
 assert.ok(/critical:\s*3,\s*warn:\s*2,\s*info:\s*0/.test(app), 'falta la prioridad de avisos');
 assert.ok(/S\.dismissedNotice\s*=\s*signature/.test(app), 'el aviso no se puede ocultar durante la sesion');
 assert.ok(/navigate\('server'\)/.test(app) && /notice__count/.test(app), 'el contador no lleva a Servidor');

@@ -468,6 +468,16 @@ class Api:
             write_log("avatar: " + traceback.format_exc())
             return {"ok": False, "error": "fallo"}
 
+    def avatar_prepare(self) -> dict:
+        try:
+            if self._avatar is None:
+                self._avatar = AvatarService(self._cfg)
+            self._avatar.warm()
+            return {"ok": True}
+        except Exception:  # noqa: BLE001
+            write_log("avatar: no se pudo iniciar el indice\n" + traceback.format_exc())
+            return {"ok": False}
+
     def community_visibility(self, show):
         client = self._suggestions_client(); return client.visibility(bool(show)) if client else {"error": "no_account"}
 
