@@ -50,7 +50,7 @@ class Index:
         self.items: dict[str, dict[str, str]] = {}
         self.names: dict[str, str] = {}
         for media in roots:
-            for sub in ("models_x", "textures", "clothing", "anims_x"):
+            for sub in ("models_x", "textures", "clothing", "anims_x", "hairstyles"):
                 top = os.path.join(media, sub)
                 for folder, _, files in os.walk(top):
                     for f in files:
@@ -125,6 +125,7 @@ class Index:
             return {"label": label, "type": full, "error": "sin xml"}
         ref = data["female" if female else "male"]
         model = self.asset("models_x", ref, (".fbx", ".x")) if ref else None
-        textures = [t for t in (self.asset("textures", r, (".png",)) for r in data["textures"] + data["base"]) if t]
-        return {"label": label, "type": full, "model": model, "textures": textures, "masks": data["masks"],
+        choices, bases = ([self.asset("textures", r, (".png",)) for r in data[key]] for key in ("textures", "base"))
+        textures = [t for t in choices + bases if t]
+        return {"label": label, "type": full, "model": model, "textures": textures, "choices": choices, "bases": bases, "masks": data["masks"],
                 "bone": data["bone"], "static": data["static"], "tint": data["tint"]}

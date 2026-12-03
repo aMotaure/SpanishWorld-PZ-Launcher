@@ -13,9 +13,22 @@
     return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
   }
 
+  function tinted(img, rgb) {
+    const cv = document.createElement('canvas');
+    cv.width = img.width; cv.height = img.height;
+    const g = cv.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = 'rgb(' + rgb.map((v) => Math.round(v * 255)).join(',') + ')';
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(img, 0, 0);
+    return cv;
+  }
+
   async function composed(layers) {
     const imgs = [];
-    for (const src of layers) imgs.push(await image(src));
+    for (const layer of layers) imgs.push(typeof layer === 'string' ? await image(layer) : tinted(await image(layer.src), layer.tint));
     const size = imgs.reduce((m, i) => Math.max(m, i.width), 4);
     const side = Math.min(1024, 2 ** Math.ceil(Math.log2(size)));
     const cv = document.createElement('canvas');
@@ -38,7 +51,7 @@
     const loc = { p: gl.getAttribLocation(prog, 'p'), n: gl.getAttribLocation(prog, 'n'), t: gl.getAttribLocation(prog, 't') };
     const um = gl.getUniformLocation(prog, 'm');
     const ur = gl.getUniformLocation(prog, 'r');
-    const view = { yaw: 0.35, pitch: 0, zoom: 1, y: 0.5, parts: [], token: 0 };
+    const view = { yaw: 0.35, pitch: 0, zoom: 0.9, y: 0.52, parts: [], token: 0 };
 
     function draw() {
       const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
@@ -105,10 +118,10 @@
       /* al acercar, el punto que se mira sube hacia la cara o baja con la rueda sobre los pies */
       const rect = canvas.getBoundingClientRect();
       const offset = 0.5 - (e.clientY - rect.top) / rect.height;
-      view.y = view.zoom <= 1 ? 0.5 : Math.max(0, Math.min(1, view.y + offset * (2 / 1.8) * (1 / before - 1 / view.zoom)));
+      view.y = view.zoom <= 1 ? 0.52 : Math.max(0, Math.min(1, view.y + offset * (2 / 1.8) * (1 / before - 1 / view.zoom)));
       draw();
     }, { passive: false });
-    canvas.addEventListener('dblclick', () => { Object.assign(view, { yaw: 0, pitch: 0, zoom: 1, y: 0.5 }); draw(); });
+    canvas.addEventListener('dblclick', () => { Object.assign(view, { yaw: 0, pitch: 0, zoom: 0.9, y: 0.52 }); draw(); });
 
     return { load, draw, view };
   }

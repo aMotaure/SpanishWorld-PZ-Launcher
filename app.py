@@ -16,6 +16,7 @@ import webbrowser
 import webview
 
 from swl import approvals
+from swl.avatar.service import AvatarService
 from swl.backup import BackupSession
 from swl import (__version__, account, accountcheck, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram, suggestions,
                  repair, serverquery, serverstatus, steam, support, system_info, update, zombiebuddy)
@@ -74,6 +75,7 @@ class Api:
         self._fullscreen = False
         self._user_full = False
         self._news_urls: set[str] = set()
+        self._avatar: AvatarService | None = None
         self._pending_jars: dict[str, approvals.JarEntry] = {}
         self._status = serverstatus.load_cache(self._cfg) if "status" in self._cfg else None
         self._status_source = "cache" if self._status is not None else "local"
@@ -449,6 +451,22 @@ class Api:
 
     def community_profile(self, player):
         client = self._suggestions_client(); return client.profile(clean(player, 48)) if client else {"error": "no_account"}
+
+    def avatar_scene(self, player, pose: str = "quieto") -> dict:
+        client = self._suggestions_client()
+        if not client:
+            return {"ok": False, "error": "no_account"}
+        data = client.profile(clean(player, 48)) or {}
+        ficha = data.get("ficha")
+        if not ficha:
+            return {"ok": False, "error": "sin_ficha"}
+        try:
+            if self._avatar is None:
+                self._avatar = AvatarService(self._cfg)
+            return self._avatar.scene(ficha, str(pose))
+        except Exception:  # noqa: BLE001
+            write_log("avatar: " + traceback.format_exc())
+            return {"ok": False, "error": "fallo"}
 
     def community_visibility(self, show):
         client = self._suggestions_client(); return client.visibility(bool(show)) if client else {"error": "no_account"}

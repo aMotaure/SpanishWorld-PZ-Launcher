@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import math
 import os
+import xml.etree.ElementTree as ET
 
 from . import fbx, rig, xfile
 from .resolver import Index
@@ -49,6 +50,9 @@ class Builder:
                     for part in (rig.translation(model["t"]), rig.euler(model["pre"]), rig.euler(model["r"]), rig.scaling(model["s"]),
                                  rig.translation(model["gt"]), rig.euler(model["gr"]), rig.scaling(model["gs"])):
                         m = rig.mul(m, part)
+                if clusters:
+                    column = lambda x: [[x[k * 4 + i] for k in range(4)] for i in range(4)]
+                    m = rig.mul(column(clusters[0]["link"]), column(clusters[0]["transform"]))
                 vertices = [rig.apply(rig.mul(MIRROR, m), v) for v in mesh["vertices"]]
             else:
                 frames = data["frames"]
@@ -100,26 +104,71 @@ class Builder:
         with open(path, "rb") as f:
             return "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
 
-    def scene(self, labels: list[str], female: bool = False, skin: int = 1, anim: str = "Bob_Idle", frame: int = 0) -> dict:
+    @staticmethod
+    def _chosen(item: dict, entry: dict) -> str | None:
+        for key, index in (("choices", entry.get("tc", -1)), ("bases", entry.get("bt", -1))):
+            if 0 <= index < len(item[key]) and item[key][index]:
+                return item[key][index]
+        return item["textures"][0] if item["textures"] else None
+
+    def _layer(self, path: str, tint=None, tintable: bool = False):
+        src = self._png(path)
+        return {"src": src, "tint": tint} if tintable and tint and min(tint) < 0.98 else src
+
+    def _hair(self, kind: str, style: str, sex: str) -> tuple[str, str] | None:
+        """(modelo, textura) de un peinado o barba por su nombre."""
+        path = self._file(f"hairstyles/{kind}styles.xml")
+        if not (path and style):
+            return None
+        for node in ET.parse(path).getroot():
+            if node.tag not in (sex, "style") or (node.findtext("name") or "") != style:
+                continue
+            model = self.index.asset("models_x", node.findtext("model") or "", (".fbx", ".x"))
+            texture = self.index.asset("textures", node.findtext("texture") or "", (".png",))
+            return (model, texture) if model and texture else None
+        return None
+
+    def length(self, anim: str) -> int:
+        path = self._file(f"anims_x/bob/{anim.lower()}.x")
+        tracks = next(iter(self._load(path)["anims"].values()), {}) if path else {}
+        return max((len(series) for keys in tracks.values() for series in keys.values()), default=0)
+
+    def scene(self, worn: list, look: dict | None = None, anim: str = "Bob_Idle", frame: int = 0) -> dict:
+        """worn: nombres o {id, tc, bt, tinte}. look: {f, piel, pelo, barba, tinte}."""
+        look = look or {}
+        female = bool(look.get("f"))
         sex = "female" if female else "male"
         anim_path = self._file(f"anims_x/bob/{anim.lower()}.x") or self._file("anims_x/bob/bob_idle.x")
         world = rig.pose(self._load(anim_path), frame)
         offsets = self._offsets(sex)
-        parts, missing, painted = [], [], []
-        for label in dict.fromkeys(labels):
+        parts, missing, painted, seen = [], [], [], set()
+        for entry in worn:
+            entry = entry if isinstance(entry, dict) else {"id": entry}
+            label = entry.get("id") or entry.get("n") or ""
+            if label in seen:
+                continue
+            seen.add(label)
             item = self.index.resolve(label, female)
             if item.get("error"):
-                missing.append(label)
-            elif item["model"]:
-                layers = [self._png(item["textures"][0])] if item["textures"] else []
+                missing.append(entry.get("n") or label)
+                continue
+            texture = self._chosen(item, entry)
+            if item["model"]:
+                layers = [self._layer(texture, entry.get("tinte"), item["tint"])] if texture else []
                 for vertices, corners in self._meshes(item["model"], world, offsets, item["bone"]):
                     parts.append(self._part(vertices, corners, layers))
-            elif item["textures"]:
+            elif texture:
                 name = item["type"].lower()
                 rank = next((i for i, key in enumerate(SKIN_ORDER) if key in name), len(SKIN_ORDER))
-                painted.append((rank, item["textures"][0]))
-        base = self._file(f"textures/body/{sex}body{skin:02d}.png")
-        layers = ([self._png(base)] if base else []) + [self._png(p) for _, p in sorted(painted, key=lambda x: x[0])]
+                painted.append((rank, self._layer(texture, entry.get("tinte"), item["tint"])))
+        for kind, key in (("hair", "pelo"), ("beard", "barba")):
+            found = self._hair(kind, look.get(key, ""), sex)
+            if found:
+                for vertices, corners in self._meshes(found[0], world, offsets, "Bip01_Head"):
+                    parts.append(self._part(vertices, corners, [self._layer(found[1], look.get("tinte"), True)]))
+        skin = int(look.get("piel", 0)) + 1
+        base = self._file(f"textures/body/{sex}body{skin:02d}.png") or self._file(f"textures/body/{sex}body01.png")
+        layers = ([self._png(base)] if base else []) + [layer for _, layer in sorted(painted, key=lambda x: x[0])]
         body = self._file(f"models_x/skinned/{sex}body.fbx") or self._file(f"models_x/skinned/{sex}body.x")
         if not body:
             raise FileNotFoundError("No encuentro el modelo del cuerpo")

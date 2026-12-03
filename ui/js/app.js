@@ -189,6 +189,46 @@
     return svg;
   }
 
+  const POSES = ['quieto', 'andar', 'correr', 'saludar', 'militar', 'aplaudir', 'pulgar', 'hombros', 'manos', 'sentado'];
+
+  /* El lienzo se conserva entre repintados: el contexto WebGL y el giro no se pierden. */
+  function avatarStage(player) {
+    if (!S.av) {
+      const canvas = h('canvas', { class: 'av__canvas' });
+      const note = h('p', { class: 'av__note' });
+      const select = h('select', { class: 'av__pose', on: { change: (e) => { S.av.pose = e.target.value; loadAvatar(S.av.player); } } });
+      S.av = { canvas, note, select, view: window.Avatar.mount(canvas), pose: 'quieto', key: '', player: '' };
+      const hint = h('span', { class: 'av__hint' });
+      S.av.hint = hint;
+      S.av.box = h('section', { class: 'av' }, canvas, note, h('div', { class: 'av__bar' }, select, hint));
+    }
+    const av = S.av;
+    av.hint.textContent = t('av.hint');
+    av.select.replaceChildren(...POSES.map((p) => h('option', { value: p, text: t('av.pose.' + p), selected: p === av.pose ? true : null })));
+    av.player = player;
+    if (av.key !== player + '|' + av.pose) loadAvatar(player);
+    setTimeout(() => { if (av.view && av.canvas.isConnected) av.view.draw(); }, 0);
+    return av.box;
+  }
+
+  async function loadAvatar(player) {
+    const av = S.av;
+    if (!av.view) { av.note.textContent = t('av.error'); return; }
+    const key = player + '|' + av.pose;
+    av.key = key;
+    av.note.textContent = t('av.loading');
+    const scene = await call('avatar_scene', player, av.pose);
+    if (av.key !== key) return;
+    if (!scene || !scene.ok) {
+      av.note.textContent = t(scene && scene.error === 'sin_ropa' ? 'av.none' : 'av.error');
+      await av.view.load({ parts: [] });
+      av.key = '';
+      return;
+    }
+    await av.view.load(scene);
+    av.note.textContent = scene.missing && scene.missing.length ? t('av.missing', { list: scene.missing.slice(0, 4).join(', ') }) : '';
+  }
+
   function dossier(f) {
     const levels = new Map(skillList(f.perks));
     const known = new Set(Object.values(SKILL_GROUPS).flat());
@@ -213,7 +253,8 @@
     return h('div', { class: 'dos' },
       h('div', { class: 'dos__head' }, h('div', { class: 'com-avatar' }, h('span', { text: f.jugador.slice(0, 1).toUpperCase() }), h('img', { src: 'assets/com_marco.webp', alt: '' })),
         h('div', {}, h('h3', { text: f.jugador }), head ? h('p', { text: head }) : null, f.descripcion ? h('p', { class: 'note', text: f.descripcion }) : null)),
-      h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].map((k) => stat(k, f[k]))),
+      h('div', { class: 'dos__hero' }, window.Avatar ? avatarStage(f.jugador) : null,
+        h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].map((k) => stat(k, f[k])))),
       h('div', { class: 'dos__two' },
         block(t('dos.profile'), radar(levels), h('p', { class: 'dos__sumline', text: t('dos.totals', { levels: totalLevels, maxed }) })),
         h('div', { class: 'dos__side' },
