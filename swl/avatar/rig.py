@@ -60,6 +60,18 @@ def euler(deg):
     return out
 
 
+def euler_xyz(deg):
+    """JOML rotateXYZ usado por ModelAttachment: Rx * Ry * Rz."""
+    out = identity()
+    for axis, angle in enumerate(deg):
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        m = identity()
+        i, j = [(1, 2), (2, 0), (0, 1)][axis]
+        m[i][i], m[i][j], m[j][i], m[j][j] = c, -s, s, c
+        out = mul(out, m)
+    return out
+
+
 def quaternion(w, x, y, z):
     n = math.sqrt(w * w + x * x + y * y + z * z) or 1.0
     w, x, y, z = w / n, x / n, y / n, z / n

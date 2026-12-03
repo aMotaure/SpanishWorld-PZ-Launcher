@@ -47,4 +47,4 @@ class AvatarService:
         with self._lock:
             if self._builder is None:
                 self._builder = Builder(self._index())
-            return {"ok": True, **self._builder.scene(worn, ficha.get("aspecto"))}
+            return {"ok": True, **self._builder.scene(worn, ficha.get("aspecto"), ficha.get("equipo") or [])}

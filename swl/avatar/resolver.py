@@ -32,6 +32,9 @@ class Index:
     def __init__(self, roots: list[str]):
         self.files: dict[str, str] = {}
         self.items: dict[str, dict[str, str]] = {}
+        self.models: dict[str, dict] = {}
+        self.hair_styles: dict[str, list[dict[str, str]]] = {"hair": [], "beard": []}
+        self.attached_locations: dict[str, str] = {}
         self.names: dict[str, str] = {}
         self._build(roots)
 
@@ -44,6 +47,8 @@ class Index:
                         full = os.path.join(folder, f)
                         self.files[os.path.relpath(full, media).replace("\\", "/").lower()] = full
             self._scripts(os.path.join(media, "scripts"))
+            self._hair_styles(os.path.join(media, "hairStyles"))
+            self._attached_locations(os.path.join(media, "lua"))
             self._names(os.path.join(media, "lua", "shared", "Translate", "EN"))
 
     @staticmethod
@@ -64,17 +69,21 @@ class Index:
         signature = cls._signature(roots)
         try:
             saved = json.loads(cache.read_text(encoding="utf-8"))
-            if saved.get("version") == 1 and saved.get("signature") == signature:
+            if saved.get("version") == 2 and saved.get("signature") == signature:
                 result = cls.__new__(cls)
                 result.files = saved["files"]
                 result.items = saved["items"]
+                result.models = saved["models"]
+                result.hair_styles = saved["hair_styles"]
+                result.attached_locations = saved["attached_locations"]
                 result.names = saved["names"]
                 return result
         except (OSError, ValueError, KeyError, TypeError):
             pass
         result = cls(roots)
-        payload = {"version": 1, "signature": signature, "files": result.files,
-                   "items": result.items, "names": result.names}
+        payload = {"version": 2, "signature": signature, "files": result.files,
+                   "items": result.items, "models": result.models, "hair_styles": result.hair_styles,
+                   "attached_locations": result.attached_locations, "names": result.names}
         try:
             cache.parent.mkdir(parents=True, exist_ok=True)
             temporary = cache.with_suffix(cache.suffix + ".tmp")
@@ -91,15 +100,76 @@ class Index:
                     continue
                 with open(os.path.join(folder, f), encoding="utf-8", errors="replace") as fh:
                     text = re.sub(r"/\*.*?\*/", "", fh.read(), flags=re.S)
-                module = re.search(r"\bmodule\s+(\w+)", text)
-                for m in re.finditer(r"(?m)^[ 	]*item[ 	]+([^\s{]+)\s*\{", text):
-                    depth, k = 1, m.end()
-                    while k < len(text) and depth:
-                        depth += {"{": 1, "}": -1}.get(text[k], 0)
-                        k += 1
-                    props = dict((a.strip(), b.strip()) for a, b in re.findall(r"(\w+)[ \t]*=[ \t]*([^,\r\n]+)", text[m.end():k]))
-                    if "ClothingItem" in props:
-                        self.items[f"{module[1] if module else 'Base'}.{m[1]}"] = props
+                found_module = re.search(r"\bmodule\s+([\w.]+)", text)
+                module = found_module[1] if found_module else "Base"
+                for kind, name, body in self._blocks(text, ("item", "model")):
+                    props = dict((a.strip(), b.strip()) for a, b in re.findall(
+                        r"(?m)^[ \t]*(\w+)[ \t]*=[ \t]*([^,\r\n]+)", body))
+                    full = name if "." in name else f"{module}.{name}"
+                    if kind == "item":
+                        self.items[full] = props
+                        continue
+                    attachments = {}
+                    for _, attach_name, attach_body in self._blocks(body, ("attachment",)):
+                        values = dict((a, b.strip()) for a, b in re.findall(
+                            r"(?m)^[ \t]*(\w+)[ \t]*=[ \t]*([^,\r\n]+)", attach_body))
+                        def vector(key, default):
+                            try:
+                                return [float(v) for v in values.get(key, "").split()]
+                            except ValueError:
+                                return default
+                        try:
+                            scale = float(values.get("scale", 1) or 1)
+                        except ValueError:
+                            scale = 1.0
+                        attachments[attach_name] = {"offset": vector("offset", [0.0, 0.0, 0.0]),
+                                                    "rotate": vector("rotate", [0.0, 0.0, 0.0]),
+                                                    "scale": scale, "bone": values.get("bone", "")}
+                    previous = self.models.get(full, {})
+                    previous.update(props)
+                    previous.setdefault("attachments", {}).update(attachments)
+                    self.models[full] = previous
+
+    @staticmethod
+    def _blocks(text: str, kinds: tuple[str, ...]):
+        pattern = r"(?m)^[ \t]*(" + "|".join(map(re.escape, kinds)) + r")[ \t]+([^\s{]+)\s*\{"
+        for match in re.finditer(pattern, text):
+            depth, end = 1, match.end()
+            while end < len(text) and depth:
+                depth += {"{": 1, "}": -1}.get(text[end], 0)
+                end += 1
+            yield match[1], match[2], text[match.end():end - 1]
+
+    def _hair_styles(self, top: str) -> None:
+        for kind in ("hair", "beard"):
+            path = os.path.join(top, f"{kind}Styles.xml")
+            if not os.path.isfile(path):
+                continue
+            try:
+                root = ET.parse(path).getroot()
+            except ET.ParseError:
+                continue
+            for node in root.iter():
+                name = (node.findtext("name") or "").strip()
+                if name:
+                    self.hair_styles[kind].append({"name": name, "sex": node.tag.lower(),
+                                                   "model": (node.findtext("model") or "").strip(),
+                                                   "texture": (node.findtext("texture") or "").strip(),
+                                                   "alternates": {e.get("category", "default"): e.get("style", "")
+                                                                  for e in node.findall("alternate")}})
+
+    def _attached_locations(self, top: str) -> None:
+        pattern = re.compile(r'''getOrCreateLocation\s*\(\s*["']([^"']+)["']\s*\)\s*:\s*setAttachmentName\s*\(\s*["']([^"']+)''')
+        for folder, _, files in os.walk(top):
+            for filename in files:
+                if not filename.lower().endswith(".lua"):
+                    continue
+                try:
+                    text = Path(folder, filename).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                for label, attachment in pattern.findall(text):
+                    self.attached_locations[label] = attachment
 
     def _names(self, top: str) -> None:
         for f in ("ItemName.json", "ItemName_EN.txt"):
@@ -128,6 +198,10 @@ class Index:
             for ext in exts:
                 if stem + ext in self.files:
                     return self.files[stem + ext]
+        leaf = os.path.basename(os.path.splitext(ref)[0])
+        for key, path in reversed(self.files.items()):
+            if key.startswith(kind + "/") and any(key.endswith("/" + leaf + ext) for ext in exts):
+                return path
         return None
 
     def clothing(self, name: str) -> dict | None:
@@ -139,7 +213,8 @@ class Index:
         many = lambda tag: [e.text.strip() for e in root.findall(tag) if e.text]
         return {"xml": path, "male": one("m_MaleModel"), "female": one("m_FemaleModel"), "textures": many("textureChoices"),
                 "base": many("m_BaseTextures"), "masks": [int(x) for x in many("m_Masks")], "bone": one("m_AttachBone"),
-                "static": one("m_Static") == "true", "tint": one("m_AllowRandomTint") == "true"}
+                "static": one("m_Static") == "true", "tint": one("m_AllowRandomTint") == "true",
+                "hat": one("m_HatCategory")}
 
     def resolve(self, label: str, female: bool = False) -> dict:
         full = self.full_type(label)
@@ -153,4 +228,4 @@ class Index:
         choices, bases = ([self.asset("textures", r, (".png",)) for r in data[key]] for key in ("textures", "base"))
         textures = [t for t in choices + bases if t]
         return {"label": label, "type": full, "model": model, "textures": textures, "choices": choices, "bases": bases, "masks": data["masks"],
-                "bone": data["bone"], "static": data["static"], "tint": data["tint"]}
+                "bone": data["bone"], "static": data["static"], "tint": data["tint"], "hat": data["hat"]}
