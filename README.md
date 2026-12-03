@@ -26,12 +26,14 @@
 |---|---|
 | ▶️ **JUGAR** | Abre el juego y **entra directamente** al servidor con tu cuenta, sin escribir nada. |
 | 🧟 **ZombieBuddy** | Lo instala igual que su instalador oficial, a partir de la copia del Workshop, que Steam mantiene siempre al día. |
-| 🧠 **Memoria RAM** | Mira tu equipo (procesador, gráfica y RAM) y le da al juego la memoria justa. |
+| 🧠 **Memoria RAM** | Mira tu equipo y recomienda la memoria justa. Puedes elegir la tuya y dejarla guardada con **Fijar RAM**. |
 | 📦 **Mods del servidor** | Abre la colección de Steam, espera a que se descargue todo y deja los mods en el orden del servidor, sin borrar los tuyos. |
 | ✅ **Mods Java** | Antes de abrir el juego te enseña cada mod Java nuevo y tú decides: **Permitir y recordar** o **No permitir**. Ninguno se aprueba solo. En **Reparar** puedes volver a decidir. |
 | 🛠️ **Reparar** | Revisa tu instalación, arregla lo que falle y te dice qué pasaba. |
 | 📨 **Soporte** | Prepara con un clic los archivos que nos tienes que pasar por Discord si algo falla. |
-| 🌍 **Servidor** | Estado en directo (en línea y jugadores) y la historia de Spanish World con sus imágenes. |
+| 🌍 **Servidor** | Estado en directo, quién está conectado, próximos reinicios y avisos. Si está reiniciando, **Entrar en cuanto vuelva**. |
+| 👥 **Comunidad** | Mapa del servidor, clasificación, fichas de los jugadores y **personajes en 3D**. |
+| 📺 **Novedades** | Los últimos vídeos y avisos, en la franja inferior. |
 | 🎵 **Música** | Banda sonora synthwave pixel original, con botón para silenciarla. |
 
 Antes de cambiar cualquier fichero, el launcher guarda una copia de seguridad en `%LOCALAPPDATA%\SpanishWorldLauncher\backups\`. **Nunca te pide tu cuenta de Steam.**
@@ -90,6 +92,19 @@ El resto (ZombieBuddy, RAM, aprobaciones, orden de mods, cuenta y verificación)
 Se abre Project Zomboid. Cuando termina de cargar los mods, **entra solo** en **spanishworld.ddns.net** con tu cuenta, sin ventanas de usuario y contraseña. Lo hace el mod `SW_AutologinLauncher` del pack Núcleo, solo cuando lo pide el launcher.
 
 > ¿Te equivocaste de contraseña y ya entraste al servidor? Pide en Discord que te la cambien.
+
+---
+
+## Comunidad y personajes en 3D
+
+Guarda tu usuario y contraseña del servidor y entra en **Comunidad**.
+
+- **Mapa** del servidor y **clasificación** de la temporada.
+- **Fichas:** pulsa un nombre en la clasificación o búscalo. Verás sus datos y su personaje.
+- **Personaje en 3D:** con la ropa y el equipo de cada jugador. Arrastra para girarlo, elige una animación, activa el giro automático o míralo de espaldas. Se monta en tu PC con los mods que ya tienes instalados.
+- **Privacidad:** las fichas son visibles para todos. Desde **Mi ficha** puedes ocultar la tuya entera o solo tu ropa.
+
+**Todavía en pruebas:** algunas estadísticas salen a cero o sin datos, las sugerencias de mods aún no funcionan bien, y en el personaje 3D alguna prenda puede verse mal o un arma quedar descolocada. Si un personaje sale sin pelo o sin armas, tiene que entrar al servidor y quedarse unos 10 minutos.
 
 ---
 
