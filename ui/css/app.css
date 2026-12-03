@@ -713,7 +713,9 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .av__canvas:active { cursor: grabbing; }
 .av__note { position: absolute; left: 12px; right: 12px; top: 8px; font-size: 11.5px; color: var(--amber); text-align: center; pointer-events: none; }
 .av__bar { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 8px; }
-.av__pose { font: 700 12px "Outfit"; color: var(--txt); background: var(--bg0); border: 1px solid var(--cyan); border-radius: 8px; padding: 3px 8px; }
+.av__poses { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.av__poses button { font: 700 11.5px "Outfit"; color: var(--txt); background: var(--bg0); border: 1px solid var(--cyan); border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+.av__poses button:hover { background: rgba(57, 214, 255, .18); }
 .av__hint { font-size: 10px; line-height: 1.25; text-align: center; color: var(--txt3); }
 .dos__hero { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 10px; flex: none; }
 .dos__hero .dos__stats { grid-template-columns: 1fr; grid-auto-rows: 1fr; }

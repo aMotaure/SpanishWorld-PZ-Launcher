@@ -452,7 +452,7 @@ class Api:
     def community_profile(self, player):
         client = self._suggestions_client(); return client.profile(clean(player, 48)) if client else {"error": "no_account"}
 
-    def avatar_scene(self, player, pose: str = "quieto") -> dict:
+    def avatar_scene(self, player) -> dict:
         client = self._suggestions_client()
         if not client:
             return {"ok": False, "error": "no_account"}
@@ -463,7 +463,7 @@ class Api:
         try:
             if self._avatar is None:
                 self._avatar = AvatarService(self._cfg)
-            return self._avatar.scene(ficha, str(pose))
+            return self._avatar.scene(ficha)
         except Exception:  # noqa: BLE001
             write_log("avatar: " + traceback.format_exc())
             return {"ok": False, "error": "fallo"}

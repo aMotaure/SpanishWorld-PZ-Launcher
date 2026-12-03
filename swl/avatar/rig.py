@@ -69,8 +69,14 @@ def quaternion(w, x, y, z):
             [0.0, 0.0, 0.0, 1.0]]
 
 
-def pose(anim: dict, frame: int = 0) -> dict:
-    """Matriz de mundo de cada hueso en el fotograma pedido de la primera animacion."""
+def duration(anim: dict) -> int:
+    """Ultimo instante, en tics, de la primera animacion."""
+    tracks = next(iter(anim["anims"].values()), {})
+    return max((series[-1][0] for keys in tracks.values() for series in keys.values() if series), default=0)
+
+
+def pose(anim: dict, time: float = 0) -> dict:
+    """Matriz de mundo de cada hueso en el instante pedido (tics) de la primera animacion."""
     frames = anim["frames"]
     tracks = next(iter(anim["anims"].values()), {})
     locals_ = {}
@@ -79,7 +85,7 @@ def pose(anim: dict, frame: int = 0) -> dict:
         if not keys:
             locals_[name] = f["local"]
             continue
-        pick = lambda kind: keys[kind][min(frame, len(keys[kind]) - 1)][1] if kind in keys else None
+        pick = lambda kind: next((v for t, v in reversed(keys[kind]) if t <= time), keys[kind][0][1]) if kind in keys else None
         if 4 in keys:
             v = pick(4)
             locals_[name] = [[v[c * 4 + r] for c in range(4)] for r in range(4)]

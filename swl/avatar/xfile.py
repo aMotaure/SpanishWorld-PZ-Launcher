@@ -73,6 +73,7 @@ def load(path: str) -> dict:
     frames: dict[str, dict] = {}
     meshes = []
     anims: dict[str, dict] = {}
+    rate = next((float(c.data[0]) for c in root.children if c.kind == "AnimTicksPerSecond" and c.data), 4800.0)
 
     def walk(block, parent):
         for child in block.children:
@@ -102,7 +103,7 @@ def load(path: str) -> dict:
                 anims[child.name] = tracks
 
     walk(root, None)
-    return {"frames": frames, "meshes": meshes, "anims": anims}
+    return {"frames": frames, "meshes": meshes, "anims": anims, "rate": rate}
 
 
 def _mesh(block: Block, frame) -> dict:

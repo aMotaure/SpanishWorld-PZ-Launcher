@@ -189,36 +189,34 @@
     return svg;
   }
 
-  const POSES = ['quieto', 'andar', 'correr', 'saludar', 'militar', 'aplaudir', 'pulgar', 'hombros', 'manos', 'sentado'];
+  const POSES = ['quieto', 'saludar', 'militar', 'aplaudir', 'sentado'];
 
   /* El lienzo se conserva entre repintados: el contexto WebGL y el giro no se pierden. */
   function avatarStage(player) {
     if (!S.av) {
       const canvas = h('canvas', { class: 'av__canvas' });
       const note = h('p', { class: 'av__note' });
-      const select = h('select', { class: 'av__pose', on: { change: (e) => { S.av.pose = e.target.value; loadAvatar(S.av.player); } } });
-      S.av = { canvas, note, select, view: window.Avatar.mount(canvas), pose: 'quieto', key: '', player: '' };
+      const poses = h('div', { class: 'av__poses' });
       const hint = h('span', { class: 'av__hint' });
-      S.av.hint = hint;
-      S.av.box = h('section', { class: 'av' }, canvas, note, h('div', { class: 'av__bar' }, select, hint));
+      S.av = { canvas, note, poses, hint, view: window.Avatar.mount(canvas), key: '', player: '' };
+      S.av.box = h('section', { class: 'av' }, canvas, note, h('div', { class: 'av__bar' }, poses, hint));
     }
     const av = S.av;
     av.hint.textContent = t('av.hint');
-    av.select.replaceChildren(...POSES.map((p) => h('option', { value: p, text: t('av.pose.' + p), selected: p === av.pose ? true : null })));
+    av.poses.replaceChildren(...POSES.map((p) => h('button', { type: 'button', text: t('av.pose.' + p), on: { click: () => av.view && av.view.play(p) } })));
     av.player = player;
-    if (av.key !== player + '|' + av.pose) loadAvatar(player);
-    setTimeout(() => { if (av.view && av.canvas.isConnected) av.view.draw(); }, 0);
+    if (av.key !== player) loadAvatar(player);
+    setTimeout(() => { if (av.view && av.canvas.isConnected) { av.view.draw(); av.view.start(); } }, 0);
     return av.box;
   }
 
   async function loadAvatar(player) {
     const av = S.av;
     if (!av.view) { av.note.textContent = t('av.error'); return; }
-    const key = player + '|' + av.pose;
-    av.key = key;
+    av.key = player;
     av.note.textContent = t('av.loading');
-    const scene = await call('avatar_scene', player, av.pose);
-    if (av.key !== key) return;
+    const scene = await call('avatar_scene', player);
+    if (av.key !== player) return;
     if (!scene || !scene.ok) {
       av.note.textContent = t(scene && scene.error === 'sin_ropa' ? 'av.none' : 'av.error');
       await av.view.load({ parts: [] });
