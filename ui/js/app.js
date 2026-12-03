@@ -260,6 +260,10 @@
   }
 
   function dossier(f) {
+    if (f.parcial) {
+      return h('div', { class: 'dos dos--parcial' }, h('p', { class: 'note', text: t('profile.partial') }),
+        window.Avatar ? h('div', { class: 'dos__hero' }, avatarStage(f)) : null);
+    }
     const levels = new Map(skillList(f.perks));
     const known = new Set(Object.values(SKILL_GROUPS).flat());
     const others = [...levels.keys()].filter((id) => !known.has(id) && levels.get(id) > 0);
@@ -300,8 +304,9 @@
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(input.value.trim()); });
     const toggle = data && data.propia ? ghostButton(data.visible ? t('profile.hide') : t('profile.show'), 'shield', async () => { await call('community_visibility', !data.visible); search(''); }) : null;
     const mine = data && !data.propia ? ghostButton(t('season.myProfile'), 'user', () => search('')) : null;
+    const clothes = data && data.propia ? ghostButton(t(data.ropa_visible === false ? 'profile.clothesShow' : 'profile.clothesHide'), 'user', async () => { await call('community_clothes_visibility', data.ropa_visible === false); search(''); }) : null;
     const body = data && data.ficha ? dossier(data.ficha) : comEmpty(data && data.error ? t('profile.' + data.error) : t('mods.loading'));
-    return h('div', {}, h('div', { class: 'com-bar' }, h('div', { class: 'field__box' }, input), ghostButton(t('community.search'), 'user', () => search(input.value.trim())), mine, toggle), body);
+    return h('div', {}, h('div', { class: 'com-bar' }, h('div', { class: 'field__box' }, input), ghostButton(t('community.search'), 'user', () => search(input.value.trim())), mine, clothes, toggle), body);
   }
 
   function viewRules() {

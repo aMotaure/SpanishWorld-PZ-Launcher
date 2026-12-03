@@ -130,6 +130,7 @@
     community_news: async () => ({ items: [{ red: 'youtube', titulo: 'OPERACIÓN CEREBRO | La batalla por nuestra libertad', url: 'https://www.youtube.com/watch?v=abc123', fecha: '2026-10-18', imagen: null }, { red: 'aviso', titulo: 'Evento el sábado a las 22:00', url: 'https://discord.gg/x', fecha: '', imagen: null }, { red: 'youtube', titulo: 'Spanish World', url: 'https://www.youtube.com/watch?v=def456', fecha: '2026-10-03', imagen: null }] }),
     community_online: async () => ({ jugadores: ['Manfred', 'Joseph FIR', 'Xinaski', 'Neiflesh'] }),
     alert_window: async () => ({ ok: true }),
+    community_clothes_visibility: async () => ({ ok: true }),
     community_visibility: async (show) => ({ ok: true, mostrar: show }),
     community_rules: async () => ({ texto: '# Normas\n- Respeta a los demás.\n- No hagas trampas.' }),
     play: async (ignoreMemory) => {

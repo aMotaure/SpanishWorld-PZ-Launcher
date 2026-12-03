@@ -481,6 +481,9 @@ class Api:
     def community_visibility(self, show):
         client = self._suggestions_client(); return client.visibility(bool(show)) if client else {"error": "no_account"}
 
+    def community_clothes_visibility(self, show):
+        client = self._suggestions_client(); return client.clothes_visibility(bool(show)) if client else {"error": "no_account"}
+
     def community_rules(self):
         client = self._suggestions_client(); return client.rules() if client else {"error": "no_account"}
 

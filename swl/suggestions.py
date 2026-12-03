@@ -54,6 +54,13 @@ class Client:
             value = json.loads(raw)
             return value if isinstance(value, dict) else None
         except urllib.error.HTTPError as exc:
+            if exc.code in {403, 404}:
+                try:
+                    reason = json.loads(exc.read(4096)).get("error")
+                    if reason in {"profile_hidden", "player_not_found"}:
+                        return {"error": reason}
+                except Exception:
+                    pass
             return {"error": "rate_limited" if exc.code == 429 else "unavailable"}
         except Exception:
             return {"error": "unavailable"}
@@ -68,6 +75,7 @@ class Client:
     def ranking(self): return self._saved("/v1/clasificacion")
     def profile(self, player): return self._saved("/v1/ficha", {"jugador": player})
     def visibility(self, show): return self._post("/v1/ficha/visibilidad", {"mostrar": bool(show)})
+    def clothes_visibility(self, show): return self._post("/v1/ficha/visibilidad", {"ropa": bool(show)})
     def rules(self): return self._saved("/v1/normas")
     def online(self): return self._post("/v1/conectados")
     def news(self): return self._saved("/v1/novedades")
