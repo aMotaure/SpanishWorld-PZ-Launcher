@@ -7,6 +7,7 @@ import datetime
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import threading
 import time
@@ -170,8 +171,6 @@ class Api:
             cores, threads = system_info.cpu_threads()
             disk_free = disk_total = None
             try:
-                import shutil
-
                 du = shutil.disk_usage(game or os.path.expanduser("~"))
                 disk_free, disk_total = round(du.free / 1024 ** 3), round(du.total / 1024 ** 3)
             except OSError:
@@ -1107,6 +1106,9 @@ def main() -> None:
     if "--selftest" in sys.argv:
         storage = os.path.join(os.environ.get("TEMP") or os.path.dirname(log_path()),
                                f"SpanishWorldLauncher-selftest-{os.getpid()}")
+    # La interfaz se sirve siempre desde la misma direccion local: sin esto, tras actualizar se ve la antigua.
+    for cache in ("Cache", "Code Cache"):
+        shutil.rmtree(os.path.join(storage, "EBWebView", "Default", cache), ignore_errors=True)
     webview.start(gui="edgechromium", debug="--debug" in sys.argv, private_mode=False, storage_path=storage)
 
 
