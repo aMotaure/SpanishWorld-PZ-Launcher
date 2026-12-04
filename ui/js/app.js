@@ -666,9 +666,16 @@
     const z = new window.FX.Zombie(zcv); z.alive = false;
     const zTimer = setInterval(() => { z.frame = (z.frame + 1) % 12; z.draw(); }, 250);
     const restore = () => { clearInterval(zTimer); $('app').style.visibility = ''; window.FX.matrix.run(); };
-    const quips = t('ls.quips').split('|');
-    let qi = Math.floor(Math.random() * quips.length);
-    const nextQuip = () => { quip.classList.remove('is-in'); setTimeout(() => { quip.textContent = quips[qi++ % quips.length]; quip.classList.add('is-in'); }, 350); };
+    // Baraja nueva en cada carga: no se repite ninguna hasta haberlas sacado todas.
+    let deck = [];
+    const draw = () => {
+      if (!deck.length) {
+        deck = t('ls.quips').split('|');
+        for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+      }
+      return deck.pop();
+    };
+    const nextQuip = () => { quip.classList.remove('is-in'); setTimeout(() => { quip.textContent = draw(); quip.classList.add('is-in'); }, 350); };
     nextQuip();
     let si = 0;
     const timers = [setInterval(nextQuip, 5200), setInterval(() => {
