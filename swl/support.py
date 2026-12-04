@@ -85,7 +85,7 @@ def build_package(game_dir: str | None, report_text: str = "") -> tuple[str, lis
     header = [f"Paquete creado: {datetime.datetime.now():%d/%m/%Y %H:%M}", "Ficheros (última modificación):"] + dated
     if skipped:
         header += ["", "No se pudieron copiar:"] + skipped
-    # Registro de memoria, JFR y volcado van del juego al zip directamente: pueden pesar varios GB.
+    # Registro de memoria y JFR van del juego al zip directamente.
     big = diag.session_files(game_dir) if game_dir and os.path.isdir(game_dir) else {}
     for name, src in big.items():
         header.append(f"{name}: {datetime.datetime.fromtimestamp(os.path.getmtime(src)):%d/%m/%Y %H:%M}")
@@ -94,7 +94,7 @@ def build_package(game_dir: str | None, report_text: str = "") -> tuple[str, lis
         with open(os.path.join(folder, "informe_launcher.txt"), "w", encoding="utf-8") as f:
             f.write(report_text)
         copied.append("informe_launcher.txt")
-    with zipfile.ZipFile(folder + ".zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+    with zipfile.ZipFile(folder + ".zip", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for name in copied:
             z.write(os.path.join(folder, name), name)
         for name, src in big.items():
