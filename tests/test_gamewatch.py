@@ -28,6 +28,17 @@ class WaitModsCheckTest(unittest.TestCase):
         f = log("ConnectToServerState: item state CheckItemState -> Fail ID=3834741758", "Disconnecting,", "Disconnected,")
         self.assertEqual(self.w._wait_mods_check(f), "version")
 
+    def test_no_cede_la_pantalla_hasta_que_vuelve_a_pintar(self) -> None:
+        reload = log("Loading Mods", "Cargando Lua")
+        with mock.patch.object(gamewatch, "RELOAD_TIMEOUT_S", 0.7):
+            start = gamewatch.time.time()
+            self.assertEqual(self.w._wait_paint(reload, None, None), "ok")
+            self.assertGreaterEqual(gamewatch.time.time() - start, 0.6)
+        painted = log("[SWScreen] diag img=media/ui/SWScreen/carga/carga_01.png tex=ok ready=true")
+        start = gamewatch.time.time()
+        self.assertEqual(self.w._wait_paint(painted, None, None), "ok")
+        self.assertLess(gamewatch.time.time() - start, 0.5)
+
     def test_disconnected(self) -> None:
         self.assertEqual(self.w._wait_mods_check(log("LOGGED INTO : 6734 millisecond", "Disconnected,")), "disconnected")
 

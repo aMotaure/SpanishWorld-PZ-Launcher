@@ -39,6 +39,14 @@ MENU_GRACE_S = 40
 APPROVAL_LINE = "Waiting for Java mods approval"
 APPROVAL_WAIT_S = 15.0
 CONNECT_TIMEOUT_S = 120
+# Al conectar, el juego recarga todos los mods del servidor sin pintar (ventana en blanco). Vuelve a
+# pintar cuando SpanishWorldScreen dibuja la primera imagen de carga y lo anota.
+PAINT_MARKS = ("diag img=media/ui/SWScreen/carga/", "STATE: exit zombie.gameStates.GameLoadingState")
+# Entrada en la pantalla de carga: si no llega la marca de la imagen, se cede la pantalla poco despues.
+LOADING_MARK = "(inicio de la carga)"
+LOADING_GRACE_S = 30
+RELOAD_EXPECTED_S = 180
+RELOAD_TIMEOUT_S = 10 * 60
 STEAM_STUCK_S = 45
 TOTAL_TIMEOUT_S = 20 * 60
 
@@ -117,6 +125,7 @@ class LaunchWatch:
         self.hidden_hwnd: int | None = None
         self._lock = threading.Lock()
         self._force = False
+        self._painting = False
         self._t0 = time.time()
         self._phase_t: dict[str, float] = {"boot": self._t0}
         self.state = {"status": "starting", "phase": "boot", "percent": 0, "elapsed": 0, "expected": self.expected(),
@@ -238,6 +247,10 @@ class LaunchWatch:
                     self.hidden_hwnd = None
                     self._set(status="failed", error=result)
                     return
+                if result == "ok" and self._wait_paint(log_fh, pid, hwnd) == "closed":
+                    self.hidden_hwnd = None
+                    self._set(status="failed", error="closed")
+                    return
                 self._handoff("connecting", hwnd)
                 return
             if self._force:
@@ -254,6 +267,9 @@ class LaunchWatch:
         confirm_at = None
         while time.time() - start < CONNECT_TIMEOUT_S:
             for line in log_fh.readlines() if log_fh else []:
+                if any(mark in line for mark in PAINT_MARKS):
+                    self._painting = True
+                    return "ok"
                 if "CheckItemState -> Ready" in line:
                     return "ok"
                 if "CheckItemState -> Fail" in line:
@@ -271,6 +287,30 @@ class LaunchWatch:
                 return "ok"
             time.sleep(0.3)
         return "timeout"
+
+    def _wait_paint(self, log_fh, pid: int | None, hwnd: int | None) -> str:  # type: ignore[no-untyped-def]
+        """Mantiene la pantalla del launcher hasta que el juego vuelve a dibujar: 'ok' o 'closed'."""
+        start = last_alive = time.time()
+        loading_at = None
+        self._set(phase="reloading", percent=96)
+        while not self._painting and time.time() - start < RELOAD_TIMEOUT_S and not self._force:
+            for line in log_fh.readlines() if log_fh else []:
+                if any(mark in line for mark in PAINT_MARKS) or "Disconnected," in line:
+                    return "ok"
+                if LOADING_MARK in line and loading_at is None:
+                    loading_at = time.time()
+            if loading_at and time.time() - loading_at > LOADING_GRACE_S:
+                return "ok"
+            if time.time() - last_alive > 2:
+                last_alive = time.time()
+                if pid and _game_pid() != pid:
+                    return "closed"
+            if hwnd and user32 and user32.IsWindowVisible(hwnd):
+                user32.ShowWindow(hwnd, 0)
+                self.hidden_hwnd = hwnd
+            self._set(percent=96 + min(3, int(4 * (time.time() - start) / RELOAD_EXPECTED_S)))
+            time.sleep(0.3)
+        return "ok"
 
     def reveal(self, take_focus: bool) -> None:
         """Vuelve a mostrar la ventana del juego. El foco solo se pasa si el jugador estaba mirando el launcher."""
