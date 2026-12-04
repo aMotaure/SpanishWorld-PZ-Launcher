@@ -50,6 +50,12 @@ class WaitModsCheckTest(unittest.TestCase):
         self.assertEqual(got, sorted(got))
         self.assertGreaterEqual(got[-1], 88)
 
+    def test_linea_viva_con_lo_que_carga(self) -> None:
+        self.assertEqual(gamewatch._item_of("LOG : Mod f:0> loading \damnlib."), {"key": "mod", "name": "damnlib"})
+        self.assertEqual(gamewatch._item_of("LOG : General f:0> texturepack: loading Tiles2x.floor."),
+                         {"key": "textures", "name": "Tiles2x.floor"})
+        self.assertIsNone(gamewatch._item_of("LOG : General f:0> otra cosa."))
+
     def test_disconnected(self) -> None:
         self.assertEqual(self.w._wait_mods_check(log("LOGGED INTO : 6734 millisecond", "Disconnected,")), "disconnected")
 

@@ -44,14 +44,32 @@ CONNECT_TIMEOUT_S = 120
 PAINT_MARKS = ("diag img=media/ui/SWScreen/carga/", "STATE: exit zombie.gameStates.GameLoadingState")
 # Entrada en la pantalla de carga: si no llega la marca de la imagen, se cede la pantalla poco despues.
 LOADING_MARK = "(inicio de la carga)"
-LOADING_GRACE_S = 30
+LOADING_GRACE_S = 60
+# Linea viva bajo la barra: lo ultimo que el juego dice estar cargando.
+_ITEMS = [("mod", re.compile(r"> loading \\?([\w .'\[\]-]{2,60}?)\.?\s*$")),
+          ("textures", re.compile(r"texturepack: loading ([\w.-]{2,60}?)\.?\s*$")),
+          ("anims", re.compile(r"\[SW_AnimCompress\] AnimSets")),
+          ("lua", re.compile(r"Cargando Lua|Loading Lua")),
+          ("scripts", re.compile(r"Cargando scripts|Loading Scripts")),
+          ("models", re.compile(r"modelos y animaciones|models and animations")),
+          ("world", re.compile(r"\(inicio de la carga\)"))]
+
+
+def _item_of(line: str) -> dict | None:
+    for key, rx in _ITEMS:
+        m = rx.search(line)
+        if m:
+            return {"key": key, "name": m.group(1) if m.groups() else ""}
+    return None
+
+
 # Barra de la segunda mitad: (marca en el DebugLog, porcentaje al llegar, segundos hasta la siguiente).
 CHECK_STEP = (50, 61, 32)
 RELOAD_STEPS = [(None, 61, 10), (r"> loading \S", 64, 8), (r"texturepack: loading", 67, 32),
                 (r"AnimSets: recorrer", 82, 15), (r"AnimSets: checksum", 88, 34),
                 (r"STATE: exit zombie\.gameStates\.MainScreenState", 96, 2), (r"\(inicio de la carga\)", 97, 8)]
 AFTER_BOOT_S = CHECK_STEP[2] + sum(s for _m, _p, s in RELOAD_STEPS)
-RELOAD_TIMEOUT_S = 10 * 60
+RELOAD_TIMEOUT_S = 25 * 60
 STEAM_STUCK_S = 45
 TOTAL_TIMEOUT_S = 20 * 60
 
@@ -225,6 +243,9 @@ class LaunchWatch:
                     self._set(status="loading")
             if log_fh:
                 for line in log_fh.readlines():
+                    item = _item_of(line)
+                    if item:
+                        self._set(item=item)
                     approval_at = time.time() if APPROVAL_LINE in line else None
                     with self._lock:
                         self.state["lines"] += 1
@@ -308,6 +329,9 @@ class LaunchWatch:
             for line in log_fh.readlines() if log_fh else []:
                 if any(mark in line for mark in PAINT_MARKS) or "Disconnected," in line:
                     return "ok"
+                item = _item_of(line)
+                if item:
+                    self._set(item=item)
                 for i in range(len(RELOAD_STEPS) - 1, step, -1):
                     if re.search(RELOAD_STEPS[i][0], line):
                         step, step_at = i, time.time()

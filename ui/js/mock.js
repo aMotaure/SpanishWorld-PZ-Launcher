@@ -150,7 +150,7 @@
       let i = 0; while (i + 1 < P.length && e >= P[i + 1][1]) i++;
       const nxt = P[i + 1] || [null, P[i][1] + 5, 100];
       const pct = Math.round(P[i][2] + (nxt[2] - P[i][2]) * Math.min(0.95, (e - P[i][1]) / (nxt[1] - P[i][1])));
-      const base = { phase: P[i][0], percent: pct, elapsed: Math.round(e), expected: 164, lines: Math.round(e * 100) };
+      const base = { phase: P[i][0], item: { key: 'mod', name: 'damnlib' }, percent: pct, elapsed: Math.round(e), expected: 164, lines: Math.round(e * 100) };
       if (q.get('lsfail') === '1' && e > 60) return Object.assign(base, { status: 'failed', error: 'closed' });
       if (st.launch.forced || P[i][0] === 'connecting') return Object.assign(base, { status: 'handoff', percent: 100 });
       return Object.assign(base, { status: 'loading' });

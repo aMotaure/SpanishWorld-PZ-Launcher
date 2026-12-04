@@ -640,6 +640,7 @@
     const slides = Array.from({ length: N }, (_, i) => h('div', { class: 'ls__slide' + (i === 0 ? ' is-on' : '') }));
     slides.forEach((s, i) => { s.style.backgroundImage = 'url("assets/carga_' + String(i + 1).padStart(2, '0') + '.jpg")'; });
     const phase = h('h2', { class: 'ls__phase', text: t('ls.boot') });
+    const detail = h('p', { class: 'ls__detail' });
     const fill = h('div', { class: 'ls__fill' });
     const pct = h('span', { class: 'ls__pct', text: '0%' });
     const zcv = h('canvas', { class: 'ls__zombie', width: '120', height: '120', 'aria-hidden': 'true' });
@@ -654,7 +655,7 @@
         h('img', { class: 'ls__marca', src: 'assets/marca.webp', alt: 'Spanish World' })),
       h('div', { class: 'ls__bottom' },
         phase,
-        h('div', { class: 'ls__barwrap' }, h('div', { class: 'ls__bar' }, fill), zcv, pct),
+        h('div', { class: 'ls__barwrap' }, h('div', { class: 'ls__bar' }, fill), zcv, pct), detail,
         h('div', { class: 'ls__row' }, quip)),
       showBtn, msg);
     document.body.append(box);
@@ -696,6 +697,7 @@
       zcv.style.left = 'calc(' + shown + '% - 36px)';
       phase.textContent = s.phase === 'updating' && s.mods_total
         ? t('ls.updating', { d: s.mods_done || 0, t: s.mods_total }) : t('ls.' + (s.status === 'handoff' ? 'go' : s.phase));
+      detail.textContent = s.item ? t('ls.d.' + s.item.key, { n: s.item.name }) : '';
       showBtn.textContent = s.phase === 'updating' ? t('ls.skip') : t('ls.show');
       if (s.status === 'failed') { fail(s.error === 'version' && s.next_restart_at ? 'ls.versionAt' : ({ closed: 'ls.closed', missing: 'ls.missing', mods_timeout: 'ls.modsTimeout', version: 'ls.version', server_updating: 'ls.serverUpdating', steam_stuck: 'ls.steamStuck', disconnected: 'ls.disconnected' }[s.error] || 'ls.nostart'), s.error === 'steam_stuck', { when: dateLabel(s.next_restart_at) }); return; }
       if (s.status === 'handoff') { stop(); return; }

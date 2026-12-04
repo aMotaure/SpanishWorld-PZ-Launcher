@@ -470,6 +470,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .ls__marca { height: clamp(40px, 5vw, 90px); filter: drop-shadow(0 0 14px rgba(239, 84, 215, .45)); }
 .ls__bottom { position: absolute; left: 6vw; right: 6vw; bottom: 7vh; }
 .ls__phase { margin: 0 0 1.6vh; font: 800 clamp(20px, 2.2vw, 40px) "Outfit"; letter-spacing: .02em; text-shadow: 0 0 18px rgba(43, 241, 254, .45); }
+.ls__detail { margin: 1vh 0 0; min-height: 1.4em; font: 600 clamp(13px, 1vw, 18px) "Outfit"; color: var(--cyan); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls__barwrap { position: relative; padding-top: 70px; }
 .ls__bar { height: 16px; border-radius: 9px; background: rgba(10, 6, 21, .85); border: 1.5px solid rgba(43, 241, 254, .55); overflow: hidden;
   box-shadow: 0 0 18px rgba(43, 241, 254, .25), inset 0 0 10px rgba(0, 0, 0, .6); }
