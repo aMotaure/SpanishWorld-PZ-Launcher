@@ -27,6 +27,13 @@ class Watch:
         self.state.update(values)
 
 
+def setUpModule() -> None:
+    # play() no debe tocar la carpeta real del juego durante las pruebas.
+    guard = mock.patch.object(app.Api, "_enable_diagnostics")
+    guard.start()
+    unittest.addModuleCleanup(guard.stop)
+
+
 def api_with_status(data: dict | None) -> app.Api:
     api = app.Api.__new__(app.Api)
     api._cfg = {"server": {"name": "Spanish World", "host": "example", "port": 16261},
