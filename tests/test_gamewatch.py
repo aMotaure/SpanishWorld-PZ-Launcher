@@ -39,6 +39,17 @@ class WaitModsCheckTest(unittest.TestCase):
         self.assertEqual(self.w._wait_paint(painted, None, None), "ok")
         self.assertLess(gamewatch.time.time() - start, 0.5)
 
+    def test_la_barra_avanza_durante_la_recarga(self) -> None:
+        seen = []
+        real = self.w._set
+        self.w._set = lambda **kw: (seen.append(kw.get("percent")), real(**kw))
+        steps = log("loading ZombieBuddy", "AnimSets: recorrer carpetas", "AnimSets: checksum en 1 ms")
+        with mock.patch.object(gamewatch, "RELOAD_TIMEOUT_S", 0.7):
+            self.w._wait_paint(steps, None, None)
+        got = [p for p in seen if p is not None]
+        self.assertEqual(got, sorted(got))
+        self.assertGreaterEqual(got[-1], 88)
+
     def test_disconnected(self) -> None:
         self.assertEqual(self.w._wait_mods_check(log("LOGGED INTO : 6734 millisecond", "Disconnected,")), "disconnected")
 

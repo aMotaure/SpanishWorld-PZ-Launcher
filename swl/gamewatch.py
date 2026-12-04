@@ -23,12 +23,12 @@ from dataclasses import dataclass, field
 PHASES: list[tuple[str, str | None, int]] = [
     ("boot", None, 0),
     ("mods", r"Loading Mods", 4),
-    ("scripts", r"Cargando scripts|Loading Scripts|texturepack: loading", 24),
-    ("clothing", r"Cargando ropa|Loading Clothing", 27),
-    ("lua", r"Cargando Lua|Loading Lua", 30),
-    ("models", r"modelos y animaciones|models and animations", 55),
-    ("booting", r"Iniciando el juego|Game booting", 84),
-    ("connecting", r"\[SW_AutologinLauncher\] conectando", 96),
+    ("scripts", r"Cargando scripts|Loading Scripts|texturepack: loading", 30),
+    ("clothing", r"Cargando ropa|Loading Clothing", 31),
+    ("lua", r"Cargando Lua|Loading Lua", 32),
+    ("models", r"modelos y animaciones|models and animations", 45),
+    ("booting", r"Iniciando el juego|Game booting", 49),
+    ("connecting", r"\[SW_AutologinLauncher\] conectando", 50),
 ]
 # Duraciones esperadas (s) de cada fase hasta la siguiente; se ajustan con lo medido en este PC.
 DEFAULT_TIMINGS: dict[str, float] = {"boot": 8, "mods": 37, "scripts": 5, "clothing": 5, "lua": 43,
@@ -45,7 +45,12 @@ PAINT_MARKS = ("diag img=media/ui/SWScreen/carga/", "STATE: exit zombie.gameStat
 # Entrada en la pantalla de carga: si no llega la marca de la imagen, se cede la pantalla poco despues.
 LOADING_MARK = "(inicio de la carga)"
 LOADING_GRACE_S = 30
-RELOAD_EXPECTED_S = 180
+# Barra de la segunda mitad: (marca en el DebugLog, porcentaje al llegar, segundos hasta la siguiente).
+CHECK_STEP = (50, 61, 32)
+RELOAD_STEPS = [(None, 61, 10), (r"> loading \S", 64, 8), (r"texturepack: loading", 67, 32),
+                (r"AnimSets: recorrer", 82, 15), (r"AnimSets: checksum", 88, 34),
+                (r"STATE: exit zombie\.gameStates\.MainScreenState", 96, 2), (r"\(inicio de la carga\)", 97, 8)]
+AFTER_BOOT_S = CHECK_STEP[2] + sum(s for _m, _p, s in RELOAD_STEPS)
 RELOAD_TIMEOUT_S = 10 * 60
 STEAM_STUCK_S = 45
 TOTAL_TIMEOUT_S = 20 * 60
@@ -114,6 +119,10 @@ def logs_dir() -> str:
     return os.path.join(os.path.expanduser("~"), "Zomboid", "Logs")
 
 
+def _between(base: int, ceiling: int, spent: float, expected: float) -> int:
+    return int(base + (ceiling - base) * min(0.95, spent / max(1.0, expected)))
+
+
 @dataclass
 class LaunchWatch:
     timings: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_TIMINGS))
@@ -132,7 +141,7 @@ class LaunchWatch:
                       "error": None, "lines": 0, "next_restart_at": None}
 
     def expected(self) -> int:
-        return int(sum(self.timings.get(k, DEFAULT_TIMINGS[k]) for k in DEFAULT_TIMINGS))
+        return int(sum(self.timings.get(k, DEFAULT_TIMINGS[k]) for k in DEFAULT_TIMINGS)) + AFTER_BOOT_S
 
     def snapshot(self) -> dict:
         with self._lock:
@@ -266,6 +275,7 @@ class LaunchWatch:
         start = time.time()
         confirm_at = None
         while time.time() - start < CONNECT_TIMEOUT_S:
+            self._set(percent=_between(CHECK_STEP[0], CHECK_STEP[1], time.time() - start, CHECK_STEP[2]))
             for line in log_fh.readlines() if log_fh else []:
                 if any(mark in line for mark in PAINT_MARKS):
                     self._painting = True
@@ -292,11 +302,16 @@ class LaunchWatch:
         """Mantiene la pantalla del launcher hasta que el juego vuelve a dibujar: 'ok' o 'closed'."""
         start = last_alive = time.time()
         loading_at = None
-        self._set(phase="reloading", percent=96)
+        step, step_at = 0, start
+        self._set(phase="reloading", percent=RELOAD_STEPS[0][1])
         while not self._painting and time.time() - start < RELOAD_TIMEOUT_S and not self._force:
             for line in log_fh.readlines() if log_fh else []:
                 if any(mark in line for mark in PAINT_MARKS) or "Disconnected," in line:
                     return "ok"
+                for i in range(len(RELOAD_STEPS) - 1, step, -1):
+                    if re.search(RELOAD_STEPS[i][0], line):
+                        step, step_at = i, time.time()
+                        break
                 if LOADING_MARK in line and loading_at is None:
                     loading_at = time.time()
             if loading_at and time.time() - loading_at > LOADING_GRACE_S:
@@ -308,7 +323,9 @@ class LaunchWatch:
             if hwnd and user32 and user32.IsWindowVisible(hwnd):
                 user32.ShowWindow(hwnd, 0)
                 self.hidden_hwnd = hwnd
-            self._set(percent=96 + min(3, int(4 * (time.time() - start) / RELOAD_EXPECTED_S)))
+            _mark, base, seconds = RELOAD_STEPS[step]
+            ceiling = RELOAD_STEPS[step + 1][1] if step + 1 < len(RELOAD_STEPS) else 99
+            self._set(percent=_between(base, ceiling, time.time() - step_at, seconds))
             time.sleep(0.3)
         return "ok"
 
