@@ -56,6 +56,13 @@ def candidate_files(game_dir: str | None) -> dict[str, str]:
         js = os.path.join(game_dir, "ProjectZomboid64.json")
         if os.path.isfile(js):
             found["ProjectZomboid64.json"] = js
+    options = os.path.join(zomboid, "options.ini")
+    if os.path.isfile(options):
+        found["options.ini"] = options
+    if game_dir:
+        # El volcado de memoria (.hprof) no entra nunca: pesa varios GB y puede llevar datos personales.
+        for gc in glob.glob(os.path.join(glob.escape(game_dir), "swl_gc.log*")):
+            found[os.path.basename(gc)] = gc
     default_txt = os.path.join(zomboid, "mods", "default.txt")
     if os.path.isfile(default_txt):
         found["default.txt"] = default_txt

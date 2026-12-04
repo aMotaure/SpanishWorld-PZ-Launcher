@@ -18,7 +18,7 @@ import webview
 from swl import approvals
 from swl.avatar.service import AvatarService
 from swl.backup import BackupSession
-from swl import (__version__, account, accountcheck, collection, config, flow, gamewatch, i18n_out, launch, modorder, ram, suggestions,
+from swl import (__version__, account, accountcheck, collection, config, diag, flow, gamewatch, i18n_out, launch, modorder, ram, suggestions,
                  repair, serverquery, serverstatus, steam, support, system_info, update, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
@@ -651,6 +651,7 @@ class Api:
                 write_log("play: desactivado 'Pausar cuando se pierda el foco'")
             if "sin_compresion" in st:
                 launch.apply_textures(not st["sin_compresion"], BackupSession())
+            self._enable_diagnostics(st)
             launch.write_ticket(srv["name"], srv["host"], int(srv["port"]), st["username"], pwd_hash)
             launch.wipe_ticket_later()
         except Exception as e:  # noqa: BLE001
@@ -658,6 +659,17 @@ class Api:
             return {"ok": False, "error": str(e)}
         self._start_watch(st)
         return {"ok": True, "watch": True}
+
+    def _enable_diagnostics(self, st: dict) -> None:
+        """Nunca impide jugar: si no se puede escribir, se anota y se sigue."""
+        try:
+            game = st.get("game_dir")
+            if not (game and steam.is_valid_game_dir(game)):
+                game = steam.find_game(steam.get_libraries(steam.get_steam_path()))
+            if game and diag.apply(game, BackupSession()):
+                write_log("play: activado el registro de memoria")
+        except Exception:  # noqa: BLE001
+            write_log("diagnostico: " + traceback.format_exc())
 
     def _pre_launch(self, w: gamewatch.LaunchWatch) -> str | None:
         """Antes de abrir el juego: todos los mods de la coleccion al dia en Steam (si no, el juego se queda
