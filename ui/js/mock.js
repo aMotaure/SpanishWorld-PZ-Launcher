@@ -126,6 +126,7 @@
     review_jars: async () => ({ ok: true, forgotten: 0, jars: [{ mod_id: 'vce', hash: 'x', name: 'Vanilla Camera Expanded', author: 'jeo', file: 'VCE.jar', changed: 1796244000, verified: true, current: false, url: 'https://steamcommunity.com/' }] }),
     avatar_prepare: async () => ({ ok: true }),
     avatar_scene: async () => ({ ok: false, error: 'sin_ropa' }),
+    save_textures: async () => ({ ok: true, running: false }),
     save_ram: async () => ({ ok: true, applied: true }),
     decide_jar: async () => ({ ok: true }),
     community_news: async () => ({ items: [{ red: 'youtube', titulo: 'OPERACIÓN CEREBRO | La batalla por nuestra libertad', url: 'https://www.youtube.com/watch?v=abc123', fecha: '2026-10-18', imagen: null }, { red: 'aviso', titulo: 'Evento el sábado a las 22:00', url: 'https://discord.gg/x', fecha: '', imagen: null }, { red: 'youtube', titulo: 'Spanish World', url: 'https://www.youtube.com/watch?v=def456', fecha: '2026-10-03', imagen: null }] }),

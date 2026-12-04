@@ -726,6 +726,11 @@
     const selMin = h('select', { class: 'select', on: { change: (e) => { S.ram.xms = +e.target.value; } } }, r.options.filter((v) => v <= 8).map((v) => opt(v, r.recommended.xms)));
     const selMax = h('select', { class: 'select', on: { change: (e) => { S.ram.xmx = +e.target.value; } } }, r.options.map((v) => opt(v, r.recommended.xmx)));
     selMin.value = String(S.ram.xms); selMax.value = String(S.ram.xmx);
+    const selTex = h('select', { class: 'select', on: { change: async (e) => {
+      const res = await call('save_textures', e.target.value === '1');
+      if (res && res.ok) { toast(t(res.running ? 'adv.texRestart' : 'adv.texSaved'), 'ok'); refresh(); } else toast((res && res.error) || t('err.generic'), 'bad');
+    } } }, h('option', { value: '1', text: t('adv.texOn') }), h('option', { value: '0', text: t('adv.texOff') }));
+    selTex.value = d.textures && d.textures.compress === false ? '0' : '1';
     const g = d.game || {};
     const pathRow = g.found
       ? h('div', { class: 'path' },
@@ -743,8 +748,9 @@
           if (res && res.ok) { toast(t('adv.saved', { xms: S.ram.xms, xmx: S.ram.xmx }), 'ok'); refresh(); } else toast((res && res.error) || t('err.generic'), 'bad');
         }, 'ghostbtn--small'),
         h('span', { class: 'badge' }, ico('check'), h('span', { text: t('adv.rec') + ': ' + r.recommended.xms + '-' + r.recommended.xmx + ' GB' }))),
-      r.low_ram ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.low') }))
-        : h('p', { class: 'note' }, ico('checkCircle'), h('span', { text: t('adv.tip') })),
+      h('div', { class: 'ramrow' }, h('label', { class: 'ramrow__item' }, ico('cpu'), h('span', { text: t('adv.tex') }), selTex)),
+      selTex.value === '0' ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.texWarn') }))
+        : r.low_ram ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.low') })) : null,
       h('div', { class: 'pathwrap' }, h('span', { class: 'pathwrap__label' }, ico('folder'), h('span', { text: t('adv.path') })), pathRow));
   }
   async function chooseDir() {

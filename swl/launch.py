@@ -79,6 +79,27 @@ def disable_focus_pause(backup) -> bool:  # type: ignore[no-untyped-def]
     return True
 
 
+def apply_textures(compress: bool, backup) -> None:  # type: ignore[no-untyped-def]
+    """Eleccion de compresion de texturas: la lee SW_MemoriaCliente y se refleja en options.ini."""
+    import re
+
+    from .backup import atomic_write
+
+    flag = os.path.join(os.path.dirname(options_path()), "Lua", "SWLauncher_texturas.txt")
+    os.makedirs(os.path.dirname(flag), exist_ok=True)
+    atomic_write(flag, b"con_compresion" if compress else b"sin_compresion")
+    path = options_path()
+    if not os.path.isfile(path):
+        return
+    with open(path, "rb") as f:
+        data = f.read()
+    value = b"true" if compress else b"false"
+    new = re.sub(rb"(?m)^textureCompression=(true|false)", b"textureCompression=" + value, data)
+    if new != data:
+        backup.save(path)
+        atomic_write(path, new)
+
+
 def play(steam_path: str | None) -> None:
     """Abre Project Zomboid a traves de Steam (sin +connect)."""
     exe = os.path.join(steam_path, "steam.exe") if steam_path else None

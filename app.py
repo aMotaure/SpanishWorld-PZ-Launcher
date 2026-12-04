@@ -159,6 +159,7 @@ class Api:
                     pass
             if st.get("xms") and st.get("xmx") and not ram.validate(st["xms"], st["xmx"], plan):
                 cur = {"xms": st["xms"], "xmx": st["xmx"]}
+            if game:
                 zs = zombiebuddy.status(game, libs, self._cfg)
                 zb_ok, zb_ver = zs.installed, zs.installed_version
             srv = self._cfg["server"]
@@ -193,6 +194,7 @@ class Api:
                 "zb": {"installed": zb_ok, "version": zb_ver},
                 "ram": {"recommended": {"xms": plan.xms_gb, "xmx": plan.xmx_gb}, "options": ram.options(plan),
                         "current": cur, "max": plan.max_allowed_gb, "low_ram": plan.low_ram_warning},
+                "textures": {"compress": not st.get("sin_compresion")},
                 "mods": {"total": self._progress["mods"]["total"], "done": self._progress["mods"]["done"]},
                 "account": {"username": st.get("username", ""), "remember": bool(st.get("remember", True)),
                             "has_password": bool(st.get("pwd_hash_dpapi"))},
@@ -356,6 +358,18 @@ class Api:
             return {"ok": True, "applied": bool(game)}
         except Exception as exc:  # noqa: BLE001
             write_log("save_ram: " + traceback.format_exc())
+            return {"ok": False, "error": str(exc)}
+
+    def save_textures(self, compress) -> dict:
+        try:
+            st = account.load_settings()
+            st["sin_compresion"] = not bool(compress)
+            account.save_settings(st)
+            launch.apply_textures(bool(compress), BackupSession())
+            write_log("texturas: " + ("con" if compress else "sin") + " compresion")
+            return {"ok": True, "running": steam.is_game_running()}
+        except Exception as exc:  # noqa: BLE001
+            write_log("save_textures: " + traceback.format_exc())
             return {"ok": False, "error": str(exc)}
 
     def get_progress(self) -> dict:
@@ -635,6 +649,8 @@ class Api:
                 write_log("play: activado " + launch.AUTOLOGIN_MOD + " en default.txt")
             if launch.disable_focus_pause(BackupSession()):
                 write_log("play: desactivado 'Pausar cuando se pierda el foco'")
+            if "sin_compresion" in st:
+                launch.apply_textures(not st["sin_compresion"], BackupSession())
             launch.write_ticket(srv["name"], srv["host"], int(srv["port"]), st["username"], pwd_hash)
             launch.wipe_ticket_later()
         except Exception as e:  # noqa: BLE001
