@@ -1,8 +1,10 @@
-"""Diagnostico del juego: registro del recolector, y grabacion JFR."""
+"""Recolector comun para todos, su registro y la grabacion JFR."""
 
 from __future__ import annotations
 
+import copy
 import os
+import re
 import shutil
 
 from . import gamejson
@@ -17,6 +19,21 @@ ARGS = [
     f"-XX:StartFlightRecording=name=sw,settings=default,disk=true,maxsize=20m,dumponexit=true,filename={JFR}",
     f"-XX:FlightRecorderOptions=repository={JFR_DIR}",
 ]
+
+
+# El mismo para todos: asi las medidas de distintos jugadores se pueden comparar.
+GC = ["-XX:+UseShenandoahGC", "-XX:ShenandoahGCMode=generational"]
+_GC_ARG = re.compile(r"^-XX:([+-]Use\w+GC|ShenandoahGCMode=.*|[+-]ZGenerational)$")
+WINDOWS_10 = "10.0.17134"
+
+
+def _set_collector(data: dict) -> None:
+    """Solo la seccion de Windows 10/11; las versiones antiguas conservan el suyo."""
+    section = (data.get("windows") or {}).get(WINDOWS_10)
+    if not isinstance(section, dict):
+        return
+    section["vmArgs"] = [a for a in gamejson.vm_args(section) if not _GC_ARG.match(a)] + GC
+    data["vmArgs"] = [a for a in gamejson.vm_args(data) if not _GC_ARG.match(a)]
 
 
 def previous(name: str) -> str:
@@ -40,11 +57,11 @@ def apply(game_dir: str, backup: BackupSession) -> bool:
     """Prepara la partida y deja los parametros en ProjectZomboid64.json. True si el JSON cambia."""
     _rotate(game_dir)
     data = gamejson.read(game_dir)
-    args = gamejson.vm_args(data)
-    new = [a for a in args if a not in ARGS] + ARGS
-    if new == args:
+    before = copy.deepcopy(data)
+    _set_collector(data)
+    data["vmArgs"] = [a for a in gamejson.vm_args(data) if a not in ARGS] + ARGS
+    if data == before:
         return False
-    data["vmArgs"] = new
     gamejson.write(game_dir, data, backup)
     return True
 
