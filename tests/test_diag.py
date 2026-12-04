@@ -2,34 +2,32 @@ import json
 import os
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 from swl import diag, support
 
 
 class Diagnostico(unittest.TestCase):
-    def test_parametros_una_sola_vez_y_sin_volcado_con_disco_justo(self):
+    def test_parametros_una_vez_y_rotacion(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "ProjectZomboid64.json"), "w", encoding="utf-8") as f:
                 json.dump({"mainClass": "x", "vmArgs": ["-Xms4096m"]}, f)
+            self.assertTrue(diag.apply(d, mock.Mock()))
+            open(os.path.join(d, diag.HEAP_DUMP), "w").close()
+            self.assertFalse(diag.apply(d, mock.Mock()))
+            with open(os.path.join(d, "ProjectZomboid64.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["vmArgs"], ["-Xms4096m", *diag.ARGS])
+            self.assertTrue(os.path.isfile(os.path.join(d, "swl_heap_anterior.hprof")))
 
-            def args():
-                with open(os.path.join(d, "ProjectZomboid64.json"), encoding="utf-8") as f:
-                    return json.load(f)["vmArgs"]
-
-            with mock.patch.object(diag.shutil, "disk_usage", return_value=mock.Mock(free=100 * 1024 ** 3)):
-                self.assertTrue(diag.apply(d, mock.Mock()))
-                self.assertFalse(diag.apply(d, mock.Mock()))
-            self.assertEqual(args(), ["-Xms4096m", diag.GC_ARG, *diag.DUMP_ARGS])
-            with mock.patch.object(diag.shutil, "disk_usage", return_value=mock.Mock(free=1024 ** 3)):
-                self.assertTrue(diag.apply(d, mock.Mock()))
-            self.assertEqual(args(), ["-Xms4096m", diag.GC_ARG])
-
-    def test_soporte_lleva_el_registro_y_no_el_volcado(self):
-        with tempfile.TemporaryDirectory() as d:
-            for name in ("swl_gc.log", "swl_gc.log.0", "swl_heap.hprof"):
+    def test_el_zip_lleva_todo(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
+            os.mkdir(os.path.join(d, "swl_jfr"))
+            for name in ("swl_gc.log", "swl_gc.log.0", "swl_heap_anterior.hprof", "swl_jfr/a.jfr"):
                 open(os.path.join(d, name), "w").close()
-            names = support.candidate_files(d)
-            self.assertIn("swl_gc.log", names)
-            self.assertIn("swl_gc.log.0", names)
-            self.assertNotIn("swl_heap.hprof", names)
+            with mock.patch.object(support, "support_root", lambda: out):
+                folder, copied = support.build_package(d, "informe")
+            with zipfile.ZipFile(folder + ".zip") as z:
+                for name in ("swl_gc.log", "swl_gc.log.0", "swl_heap_anterior.hprof", "swl_jfr/a.jfr"):
+                    self.assertIn(name, z.namelist())
+                    self.assertIn(name, copied)

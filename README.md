@@ -123,7 +123,7 @@ Un clic crea en `C:\Users\<tu usuario>\SpanishWorld Launcher\Soporte\` una carpe
 - tu configuración del juego;
 - un informe del launcher.
 
-Pásanos el `.zip` por **[Discord](https://discord.gg/XVmdp2uetP)**. **No incluye contraseñas ni datos de tu cuenta.**
+Pásanos el `.zip` por **[Discord](https://discord.gg/XVmdp2uetP)**. Incluye registros, configuración, uso de memoria, una grabación de rendimiento y, si el juego se quedó sin memoria, un volcado de esa memoria. **El volcado puede contener datos de tu cuenta: envía el zip solo al staff.** Si pesa demasiado para Discord, súbelo a Drive y manda el enlace.
 
 <p align="center"><img src="docs/img/soporte.png" width="760" alt="Archivos para soporte"></p>
 

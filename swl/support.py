@@ -8,6 +8,8 @@ import os
 import shutil
 import zipfile
 
+from . import diag
+
 
 HS_ERR_WINDOW_S = 30 * 60
 
@@ -59,10 +61,6 @@ def candidate_files(game_dir: str | None) -> dict[str, str]:
     options = os.path.join(zomboid, "options.ini")
     if os.path.isfile(options):
         found["options.ini"] = options
-    if game_dir:
-        # El volcado de memoria (.hprof) no entra nunca: pesa varios GB y puede llevar datos personales.
-        for gc in glob.glob(os.path.join(glob.escape(game_dir), "swl_gc.log*")):
-            found[os.path.basename(gc)] = gc
     default_txt = os.path.join(zomboid, "mods", "default.txt")
     if os.path.isfile(default_txt):
         found["default.txt"] = default_txt
@@ -87,12 +85,22 @@ def build_package(game_dir: str | None, report_text: str = "") -> tuple[str, lis
     header = [f"Paquete creado: {datetime.datetime.now():%d/%m/%Y %H:%M}", "Ficheros (última modificación):"] + dated
     if skipped:
         header += ["", "No se pudieron copiar:"] + skipped
+    # Registro de memoria, JFR y volcado van del juego al zip directamente: pueden pesar varios GB.
+    big = diag.session_files(game_dir) if game_dir and os.path.isdir(game_dir) else {}
+    for name, src in big.items():
+        header.append(f"{name}: {datetime.datetime.fromtimestamp(os.path.getmtime(src)):%d/%m/%Y %H:%M}")
     report_text = "\n".join(header) + ("\n\n" + report_text if report_text else "")
     if report_text:
         with open(os.path.join(folder, "informe_launcher.txt"), "w", encoding="utf-8") as f:
             f.write(report_text)
         copied.append("informe_launcher.txt")
-    with zipfile.ZipFile(folder + ".zip", "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(folder + ".zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         for name in copied:
             z.write(os.path.join(folder, name), name)
+        for name, src in big.items():
+            try:
+                z.write(src, name)
+                copied.append(name)
+            except OSError:
+                skipped.append(name)
     return folder, copied

@@ -961,7 +961,8 @@
 
   /* ---------- SOPORTE ---------- */
   const SUP_FILES = [['console.txt', 'sup.f.console'], ['DebugLog', 'sup.f.debug'], ['hs_err_pid', 'sup.f.hs'],
-    ['ProjectZomboid64.json + default.txt', 'sup.f.cfg'], ['informe_launcher.txt', 'sup.f.report']];
+    ['ProjectZomboid64.json + default.txt', 'sup.f.cfg'], ['options.ini', 'sup.f.options'],
+    ['swl_gc.log', 'sup.f.gc'], ['.jfr', 'sup.f.jfr'], ['.hprof', 'sup.f.hprof'], ['informe_launcher.txt', 'sup.f.report']];
   function supZombie() {
     const cv = h('canvas', { class: 'zombie zombie--sup', width: '362', height: '362', 'aria-hidden': 'true' });
     if (S.zombie) S.zombie.alive = false;
@@ -976,6 +977,7 @@
       supZombie(),
       h('div', { class: 'sup__btns' },
         hexButton(t('sup.prepare'), 'folder', async () => {
+          toast(t('sup.working'), 'ok');
           const r = await call('collect_support_files');
           if (r && r.ok) { S.support = r; render(); } else toast((r && r.error) || t('err.generic'), 'bad');
         }, { small: true }),
