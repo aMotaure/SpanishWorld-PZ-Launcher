@@ -561,7 +561,7 @@
           h('p', { class: 'jarask__tag' + (j.verified ? ' is-ok' : ''), text: t(j.verified ? 'jar.verified' : 'jar.unverified') }),
           j.current === true || j.current === false ? h('p', { class: 'jarask__meta', text: t(j.current ? 'jar.nowAllowed' : 'jar.nowDenied') }) : null,
           h('p', { class: 'jarask__warn', text: t('jar.warn') }),
-          h('button', { class: 'jarask__link', type: 'button', text: t('jar.page'), on: { click: () => call('open_url', j.url) } }),
+          j.url ? h('button', { class: 'jarask__link', type: 'button', text: t('jar.page'), on: { click: () => call('open_url', j.url) } }) : null,
           h('div', { class: 'jarask__btns' },
             h('button', { class: 'ls__btn', type: 'button', text: t('jar.allow'), on: { click: () => decide(true) } }),
             h('button', { class: 'ls__btn ls__btn--ghost', type: 'button', text: t('jar.deny'), on: { click: () => decide(false) } }),
@@ -706,6 +706,9 @@
         ? t('ls.updating', { d: s.mods_done || 0, t: s.mods_total }) : t('ls.' + (s.status === 'handoff' ? 'go' : s.phase));
       detail.textContent = s.item ? t('ls.d.' + s.item.key, { n: s.item.name }) : '';
       showBtn.textContent = s.phase === 'updating' ? t('ls.skip') : t('ls.show');
+      if (s.status === 'failed' && s.error === 'jar_approval') {
+        stop(); await call('launch_back'); box.remove(); restore(); return doPlay();
+      }
       if (s.status === 'failed') { fail(s.error === 'version' && s.next_restart_at ? 'ls.versionAt' : ({ closed: 'ls.closed', missing: 'ls.missing', mods_timeout: 'ls.modsTimeout', version: 'ls.version', server_updating: 'ls.serverUpdating', steam_stuck: 'ls.steamStuck', disconnected: 'ls.disconnected' }[s.error] || 'ls.nostart'), s.error === 'steam_stuck', { when: dateLabel(s.next_restart_at) }); return; }
       if (s.status === 'handoff') { stop(); return; }
       setTimeout(poll, 500);

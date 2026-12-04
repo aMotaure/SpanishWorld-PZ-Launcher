@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .backup import BackupSession, atomic_write
 
@@ -70,6 +70,19 @@ def collect_jars(item_dirs: dict[str, str], exclude_workshop_ids: set[str]) -> l
                         out[(e.mod_id, e.workshop_id, e.jar_hash)] = e
                         break
     return sorted(out.values(), key=lambda e: (e.workshop_id, e.mod_id))
+
+
+def prefer_local(jars: list[JarEntry], zomboid_dir: str) -> list[JarEntry]:
+    """Una copia en Zomboid/mods o Zomboid/Workshop se carga antes que la de Steam: es la que hay que aprobar."""
+    roots = [zomboid_dir]
+    workshop = os.path.join(zomboid_dir, "Workshop")
+    if os.path.isdir(workshop):
+        roots += [os.path.join(workshop, name, "Contents") for name in os.listdir(workshop)]
+    local = collect_jars({f"local{i}": root for i, root in enumerate(roots)}, set())
+    known = {j.mod_id for j in jars}
+    mine = [replace(j, workshop_id="") for j in local if j.mod_id in known]
+    over = {j.mod_id for j in mine}
+    return [j for j in jars if j.mod_id not in over] + mine
 
 
 def _load(path: str) -> dict:
@@ -133,7 +146,7 @@ def info(j: JarEntry) -> dict:
         folder = os.path.dirname(folder)
     return {"mod_id": j.mod_id, "workshop_id": j.workshop_id, "hash": j.jar_hash, "name": name[:80], "author": author[:60],
             "changed": int(os.path.getmtime(j.jar_path)), "file": os.path.basename(j.jar_path)[:60],
-            "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=" + j.workshop_id}
+            "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=" + j.workshop_id if j.workshop_id else ""}
 
 
 def decide(j: JarEntry, allow: bool, backup: BackupSession, path: str | None = None) -> None:
@@ -141,8 +154,10 @@ def decide(j: JarEntry, allow: bool, backup: BackupSession, path: str | None = N
     path = path or approvals_path()
     data = _load(path)
     data["mods"] = [e for e in data["mods"] if not (isinstance(e, dict) and str(e.get("id")) == j.mod_id and str(e.get("jar_hash")) == j.jar_hash)]
-    data["mods"].append({"id": j.mod_id, "workshop_id": int(j.workshop_id) if j.workshop_id.isdigit() else j.workshop_id,
-                         "jar_hash": j.jar_hash, "decision": bool(allow)})
+    entry: dict = {"id": j.mod_id, "jar_hash": j.jar_hash, "decision": bool(allow)}
+    if j.workshop_id:
+        entry["workshop_id"] = int(j.workshop_id) if j.workshop_id.isdigit() else j.workshop_id
+    data["mods"].append(entry)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     backup.save(path)
     atomic_write(path, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))

@@ -531,7 +531,8 @@ class Api:
         libs = steam.get_libraries(steam.get_steam_path())
         ids = collection.items(self._cfg["collection_id"])
         dirs = {w: s.path for w, s in steam.workshop_status(libs, ids).items() if s.path}
-        return approvals.collect_jars(dirs, set(self._cfg["zombiebuddy"]["workshop_ids"]))
+        jars = approvals.collect_jars(dirs, set(self._cfg["zombiebuddy"]["workshop_ids"]))
+        return approvals.prefer_local(jars, os.path.join(os.path.expanduser("~"), "Zomboid"))
 
     def _jar_cards(self, jars: list[approvals.JarEntry]) -> list[dict]:
         self._pending_jars = {j.jar_hash: j for j in jars}
@@ -706,6 +707,8 @@ class Api:
         error = self._wait_fresh(w, ids, libs, steam_path) if ids and not w._force else None
         if error:
             return error
+        if self._jars_to_ask():
+            return "jar_approval"  # Steam acaba de traer un jar nuevo: se pregunta antes de abrir el juego
         launch.play(steam_path)
         write_log("play: lanzado")
         return None
