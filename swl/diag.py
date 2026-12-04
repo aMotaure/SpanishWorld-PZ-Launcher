@@ -1,4 +1,4 @@
-"""Diagnostico del juego: registro del recolector, grabacion JFR y volcado al quedarse sin memoria."""
+"""Diagnostico del juego: registro del recolector, y grabacion JFR."""
 
 from __future__ import annotations
 
@@ -10,14 +10,11 @@ from .backup import BackupSession
 
 # Rutas relativas a la carpeta del juego: una ruta con "C:" rompe la sintaxis de -Xlog.
 GC_LOG = "swl_gc.log"
-HEAP_DUMP = "swl_heap.hprof"
 JFR = "swl.jfr"
 JFR_DIR = "swl_jfr"
 ARGS = [
     f"-Xlog:gc*,safepoint:file={GC_LOG}:time,uptime,level,tags:filecount=5,filesize=10m",
-    "-XX:+HeapDumpOnOutOfMemoryError",
-    f"-XX:HeapDumpPath={HEAP_DUMP}",
-    f"-XX:StartFlightRecording=name=sw,settings=default,disk=true,maxsize=250m,dumponexit=true,filename={JFR}",
+    f"-XX:StartFlightRecording=name=sw,settings=default,disk=true,maxsize=20m,dumponexit=true,filename={JFR}",
     f"-XX:FlightRecorderOptions=repository={JFR_DIR}",
 ]
 
@@ -28,8 +25,8 @@ def previous(name: str) -> str:
 
 
 def _rotate(game_dir: str) -> None:
-    """Aparta lo de la partida anterior: Java no pisa un volcado y asi no se pierde al volver a jugar."""
-    for name in (HEAP_DUMP, JFR, JFR_DIR):
+    """Aparta lo de la partida anterior: asi no se pierde al volver a jugar."""
+    for name in (JFR, JFR_DIR):
         path = os.path.join(game_dir, name)
         if not os.path.exists(path):
             continue
@@ -53,16 +50,15 @@ def apply(game_dir: str, backup: BackupSession) -> bool:
 
 
 def session_files(game_dir: str) -> dict[str, str]:
-    """Ficheros pequenos y grandes de la ultima partida que los genero: nombre en el zip -> ruta."""
+    """Ficheros de la ultima partida que los genero: nombre en el zip -> ruta."""
     found: dict[str, str] = {}
     for entry in os.listdir(game_dir):
         if entry.startswith(GC_LOG):
             found[entry] = os.path.join(game_dir, entry)
-    for name in (HEAP_DUMP, JFR):
-        for candidate in (name, previous(name)):
-            if os.path.isfile(os.path.join(game_dir, candidate)):
-                found[candidate] = os.path.join(game_dir, candidate)
-                break
+    for candidate in (JFR, previous(JFR)):
+        if os.path.isfile(os.path.join(game_dir, candidate)):
+            found[candidate] = os.path.join(game_dir, candidate)
+            break
     # Si el juego se mato sin cerrar no hay swl.jfr: quedan los trozos de la grabacion.
     if JFR not in found:
         for root, _dirs, files in os.walk(os.path.join(game_dir, JFR_DIR)):

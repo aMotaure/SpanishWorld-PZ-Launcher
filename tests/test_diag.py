@@ -14,20 +14,20 @@ class Diagnostico(unittest.TestCase):
             with open(os.path.join(d, "ProjectZomboid64.json"), "w", encoding="utf-8") as f:
                 json.dump({"mainClass": "x", "vmArgs": ["-Xms4096m"]}, f)
             self.assertTrue(diag.apply(d, mock.Mock()))
-            open(os.path.join(d, diag.HEAP_DUMP), "w").close()
+            open(os.path.join(d, diag.JFR), "w").close()
             self.assertFalse(diag.apply(d, mock.Mock()))
             with open(os.path.join(d, "ProjectZomboid64.json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f)["vmArgs"], ["-Xms4096m", *diag.ARGS])
-            self.assertTrue(os.path.isfile(os.path.join(d, "swl_heap_anterior.hprof")))
+            self.assertTrue(os.path.isfile(os.path.join(d, "swl_anterior.jfr")))
 
     def test_el_zip_lleva_todo(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
             os.mkdir(os.path.join(d, "swl_jfr"))
-            for name in ("swl_gc.log", "swl_gc.log.0", "swl_heap_anterior.hprof", "swl_jfr/a.jfr"):
+            for name in ("swl_gc.log", "swl_gc.log.0", "swl_jfr/a.jfr"):
                 open(os.path.join(d, name), "w").close()
             with mock.patch.object(support, "support_root", lambda: out):
                 folder, copied = support.build_package(d, "informe")
             with zipfile.ZipFile(folder + ".zip") as z:
-                for name in ("swl_gc.log", "swl_gc.log.0", "swl_heap_anterior.hprof", "swl_jfr/a.jfr"):
+                for name in ("swl_gc.log", "swl_gc.log.0", "swl_jfr/a.jfr"):
                     self.assertIn(name, z.namelist())
                     self.assertIn(name, copied)
