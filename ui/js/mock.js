@@ -120,7 +120,7 @@
     suggestions_state: async () => ({ ok: true }), suggestions_delete: async () => ({ ok: true }),
     community_ranking: async () => {
       const board = (n, base) => ({ top: Array.from({ length: n }, (_, i) => ({ posicion: i + 1, jugador: ['Lena', 'Cuty', 'Red_Death', 'Tony Jules', 'Joseph FIR'][i % 5] + (i > 4 ? ' ' + i : ''), valor: base - i * 7 })), yo: { posicion: 12, jugador: 'Superviviente', valor: 120 }, total: 111 });
-      return { temporada: 'Temporada 2', categorias: { zombis: board(25, 4820), horas_sobrevividas: board(25, 3186), muertes: board(25, 190), distancia_km: board(25, 1450), tiempo_jugado_horas: board(25, 228) } };
+      return { temporada: 'Temporada 3', categorias: { zombis: board(25, 4820), horas_sobrevividas: board(25, 3186), muertes: board(25, 190), distancia_km: board(25, 1450), tiempo_jugado_horas: board(25, 228) } };
     },
     community_profile: async (player) => ({ ficha: { jugador: player || 'Superviviente', horas_sobrevividas: 983, muertes: 2, tiempo_jugado_horas: 67, profesion: 'Carpintero', perks: { Aiming: 7, Reloading: 10, Axe: 3, LongBlade: 9, Woodwork: 8, Fitness: 4, Strength: 6, Farming: 5, Doctor: 9, Fishing: 1 }, rasgos: ['Fuerte', 'Valiente', 'Madrugador'], ropa: ['Chaqueta militar', 'Pantalón vaquero', 'Botas'], arma_favorita: { nombre: 'Katana', bajas: 214 }, puestos: { muertes: { posicion: 12, total: 71 }, tiempo_jugado_horas: { posicion: 20, total: 111 } } }, propia: !player || player === 'Superviviente', visible: false }),
     review_jars: async () => ({ ok: true, forgotten: 0, jars: [{ mod_id: 'vce', hash: 'x', name: 'Vanilla Camera Expanded', author: 'jeo', file: 'VCE.jar', changed: 1796244000, verified: true, current: false, url: 'https://steamcommunity.com/' }] }),
