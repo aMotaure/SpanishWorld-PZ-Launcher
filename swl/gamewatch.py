@@ -87,6 +87,23 @@ def _game_pid() -> int | None:
     return int(m.group(1)) if m else None
 
 
+def _alive(pid: int) -> bool:
+    """False solo si es seguro que el proceso ha terminado; ante la duda, sigue vivo."""
+    if os.name != "nt":
+        return True
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = wt.HANDLE
+    k.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
+    k.CloseHandle.argtypes = [wt.HANDLE]
+    handle = k.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return ctypes.get_last_error() != 87
+    code = wt.DWORD()
+    ok = k.GetExitCodeProcess(handle, ctypes.byref(code))
+    k.CloseHandle(handle)
+    return not ok or code.value == 259
+
+
 def _window_of(pid: int) -> int | None:
     if not user32:
         return None
@@ -226,7 +243,7 @@ class LaunchWatch:
                     return
             elif now - last_alive > 2:
                 last_alive = now
-                if _game_pid() != pid:
+                if not _alive(pid):
                     self._set(status="failed", error="closed")
                     return
             if pid and not hwnd:
@@ -342,7 +359,7 @@ class LaunchWatch:
                 return "ok"
             if time.time() - last_alive > 2:
                 last_alive = time.time()
-                if pid and _game_pid() != pid:
+                if pid and not _alive(pid):
                     return "closed"
             if hwnd and user32 and user32.IsWindowVisible(hwnd):
                 user32.ShowWindow(hwnd, 0)
