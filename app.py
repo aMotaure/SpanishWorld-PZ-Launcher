@@ -487,7 +487,19 @@ class Api:
         client = self._suggestions_client(); return client.ranking() if client else {"error": "no_account"}
 
     def community_profile(self, player):
-        client = self._suggestions_client(); return client.profile(clean(player, 48)) if client else {"error": "no_account"}
+        client = self._suggestions_client()
+        if not client:
+            return {"error": "no_account"}
+        data = client.profile(clean(player, 48))
+        weapon = ((data or {}).get("ficha") or {}).get("arma_favorita")
+        if weapon and re.fullmatch(r"\w+\.[\w\-]+", weapon.get("nombre", "")):
+            try:
+                if self._avatar is None:
+                    self._avatar = AvatarService(self._cfg)
+                weapon["nombre"] = self._avatar.item_name(weapon["nombre"])
+            except Exception:  # noqa: BLE001
+                write_log("nombre de arma: " + traceback.format_exc())
+        return data
 
     def avatar_scene(self, player) -> dict:
         client = self._suggestions_client()

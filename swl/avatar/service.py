@@ -40,6 +40,12 @@ class AvatarService:
 
         threading.Thread(target=run, daemon=True, name="avatar-index").start()
 
+    def item_name(self, full: str) -> str:
+        with self._lock:
+            if self._builder is None:
+                self._builder = Builder(self._index())
+            return self._builder.index.display_name(full)
+
     def scene(self, ficha: dict) -> dict:
         worn = ficha.get("prendas") or ficha.get("ropa") or []
         if not worn:

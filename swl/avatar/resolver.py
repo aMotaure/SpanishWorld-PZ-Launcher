@@ -36,6 +36,7 @@ class Index:
         self.hair_styles: dict[str, list[dict[str, str]]] = {"hair": [], "beard": []}
         self.attached_locations: dict[str, str] = {}
         self.names: dict[str, str] = {}
+        self.names_es: dict[str, str] = {}
         self._build(roots)
 
     def _build(self, roots: list[str]) -> None:
@@ -50,6 +51,7 @@ class Index:
             self._hair_styles(os.path.join(media, "hairStyles"))
             self._attached_locations(os.path.join(media, "lua"))
             self._names(os.path.join(media, "lua", "shared", "Translate", "EN"))
+            self._names(os.path.join(media, "lua", "shared", "Translate", "ES"), "ES", self.names_es)
 
     @staticmethod
     def _signature(roots: list[str]) -> list[list[object]]:
@@ -69,7 +71,7 @@ class Index:
         signature = cls._signature(roots)
         try:
             saved = json.loads(cache.read_text(encoding="utf-8"))
-            if saved.get("version") == 2 and saved.get("signature") == signature:
+            if saved.get("version") == 3 and saved.get("signature") == signature:
                 result = cls.__new__(cls)
                 result.files = saved["files"]
                 result.items = saved["items"]
@@ -77,13 +79,15 @@ class Index:
                 result.hair_styles = saved["hair_styles"]
                 result.attached_locations = saved["attached_locations"]
                 result.names = saved["names"]
+                result.names_es = saved["names_es"]
                 return result
         except (OSError, ValueError, KeyError, TypeError):
             pass
         result = cls(roots)
-        payload = {"version": 2, "signature": signature, "files": result.files,
+        payload = {"version": 3, "signature": signature, "files": result.files,
                    "items": result.items, "models": result.models, "hair_styles": result.hair_styles,
-                   "attached_locations": result.attached_locations, "names": result.names}
+                   "attached_locations": result.attached_locations, "names": result.names,
+                   "names_es": result.names_es}
         try:
             cache.parent.mkdir(parents=True, exist_ok=True)
             temporary = cache.with_suffix(cache.suffix + ".tmp")
@@ -171,15 +175,20 @@ class Index:
                 for label, attachment in pattern.findall(text):
                     self.attached_locations[label] = attachment
 
-    def _names(self, top: str) -> None:
-        for f in ("ItemName.json", "ItemName_EN.txt"):
+    def _names(self, top: str, lang: str = "EN", into: dict[str, str] | None = None) -> None:
+        into = self.names if into is None else into
+        for f in ("ItemName.json", f"ItemName_{lang}.txt"):
             path = os.path.join(top, f)
             if not os.path.isfile(path):
                 continue
             with open(path, encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
             for full, name in re.findall(r'"?(?:ItemName_)?([\w]+\.[\w\-]+)"?\s*[=:]\s*"([^"]*)"', text):
-                self.names[full] = name
+                into[full] = name
+
+    def display_name(self, full: str) -> str:
+        name = self.names_es.get(full) or self.names.get(full) or self.items.get(full, {}).get("DisplayName")
+        return name or full.split(".", 1)[-1].replace("_", " ")
 
     def full_type(self, label: str) -> str | None:
         if label in self.items:
