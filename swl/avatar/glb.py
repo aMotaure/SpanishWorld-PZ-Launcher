@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import struct
 
 
@@ -37,13 +38,26 @@ def load(path: str) -> dict:
         values = [struct.unpack_from("<" + code * width, binary, start + i * stride) for i in range(count)]
         return [v[0] for v in values] if width == 1 else [list(v) for v in values]
 
+    def unit(mesh_index):
+        """Los vértices de una piel van en las unidades de su matriz inversa (1 = metros, 100 = centésimas)."""
+        for node in document.get("nodes", []):
+            if node.get("mesh") == mesh_index and "skin" in node:
+                skin = document["skins"][node["skin"]]
+                if "inverseBindMatrices" in skin:
+                    flat = accessor(skin["inverseBindMatrices"])[0]
+                    return math.hypot(*flat[0:3])
+        return 1.0
+
     meshes = []
-    for mesh in document.get("meshes", []):
+    for mesh_index, mesh in enumerate(document.get("meshes", [])):
         for primitive in mesh.get("primitives", []):
             attrs = primitive.get("attributes", {})
             vertices = accessor(attrs["POSITION"])
+            scale = unit(mesh_index)
+            if abs(scale - 1.0) > 0.01:
+                vertices = [[c * scale for c in v] for v in vertices]
             uv = accessor(attrs["TEXCOORD_0"]) if "TEXCOORD_0" in attrs else [[0.0, 0.0] for _ in vertices]
             indexes = accessor(primitive["indices"]) if "indices" in primitive else list(range(len(vertices)))
-            meshes.append({"vertices": vertices, "corners": [(int(i), uv[int(i)]) for i in indexes],
+            meshes.append({"vertices": vertices, "corners": [(int(i), (uv[int(i)][0], 1.0 - uv[int(i)][1])) for i in indexes],
                            "clusters": [], "model": None, "frame": ""})
     return {"meshes": meshes, "frames": {}, "anims": {}, "rate": 30}

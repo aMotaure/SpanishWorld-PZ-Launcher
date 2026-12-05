@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
   const S = { data: null, lang: 'es', view: 'home', progress: null, repair: null, support: null, ram: null,
-    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false, dismissedNotice: null, modSort: 'top', modState: 'all', communitySection: 'ranking' };
+    pollP: 0, pollR: 0, zombie: null, galleryTimer: 0, busy: false, dismissedNotice: null, modSort: 'top', modState: 'all', communitySection: 'ranking', wikiPage: 'intro' };
 
   /* ---------- utilidades ---------- */
   function t(key, vars) {
@@ -71,22 +71,22 @@
   function hexButton(label, icon, onClick, opts) {
     opts = opts || {};
     const b = h('button', { class: 'hexbtn ' + (opts.small ? 'hexbtn--small' : ''), type: 'button',
-      disabled: opts.disabled || null, on: { click: onClick } },
+      disabled: opts.disabled || null, on: { click(e) { window.FX.sfx.action(); onClick(e); } } },
       h('span', { class: 'hexbtn__label' }, ico(icon), h('b', { text: label })));
     return b;
   }
   function ghostButton(label, icon, onClick, cls) {
-    return h('button', { class: 'ghostbtn ' + (cls || ''), type: 'button', on: { click: onClick } }, ico(icon), h('span', { text: label }));
+    return h('button', { class: 'ghostbtn ' + (cls || ''), type: 'button', on: { click(e) { window.FX.sfx.action(); onClick(e); } } }, ico(icon), h('span', { text: label }));
   }
 
   /* ---------- barra superior y navegacion ---------- */
-  const TABS = [['home', 'home'], ['install', 'download'], ['repair', 'wrench'], ['server', 'globe'], ['community', 'globe'], ['account', 'user'], ['support', 'headset']];
+  const TABS = [['home', 'home'], ['install', 'download'], ['repair', 'wrench'], ['server', 'globe'], ['community', 'globe'], ['wiki', 'file'], ['account', 'user'], ['support', 'headset']];
   function renderChrome() {
     const tabs = $('tabs'); tabs.replaceChildren();
     for (const [key, icon] of TABS) {
       if (key === 'community' && !(S.data && S.data.community_available && S.data.suggestions_available)) continue;
       tabs.append(h('button', { class: 'tab' + (S.view === key ? ' is-active' : ''), type: 'button', 'data-view': key,
-        on: { click: () => navigate(key) } }, ico(icon), h('span', { text: t('nav.' + key) })));
+        on: { click: () => { window.FX.sfx.blop(); navigate(key); } } }, ico(icon), h('span', { text: t('nav.' + key) })));
     }
     for (const b of $('lang').querySelectorAll('button')) b.classList.toggle('is-on', b.dataset.lang === S.lang);
     const mb = $('btn-music'); mb.innerHTML = window.ICON(window.FX.music.muted ? 'mute' : 'music');
@@ -136,7 +136,7 @@
 
   function communityNav() {
     const items = [['map','community.map'], ['ranking','community.ranking'], ['profile','community.profile'], ['rules','community.rules'], ['suggestions','community.suggestions']];
-    return h('nav', { class: 'community__nav' }, items.map(([key,label]) => h('button', { type: 'button', class: S.communitySection === key ? 'is-on' : '', text: t(label), on: { click: () => { S.communitySection = key; loadCommunity(); } } })));
+    return h('nav', { class: 'community__nav' }, items.map(([key,label]) => h('button', { type: 'button', class: S.communitySection === key ? 'is-on' : '', text: t(label), on: { click: () => { window.FX.sfx.blop(); S.communitySection = key; loadCommunity(); } } })));
   }
 
   async function openPlayer(name) {
@@ -150,16 +150,27 @@
   function viewRanking() {
     const data = S.ranking;
     if (!data || data.error) return h('p', { class: 'note', text: t(data && data.error ? 'mods.' + data.error : 'mods.loading') });
-    const boards = Object.entries(data.categorias || {});
-    if (!boards.length) return comEmpty(t('community.empty'));
+    const boards = data.categorias || {};
+    const keys = Object.keys(boards);
+    if (!keys.length) return comEmpty(t('community.empty'));
+    const key = keys.includes(S.rankKey) ? S.rankKey : keys[0];
+    const board = boards[key], top = board.top || [];
     const me = ((S.data.account || {}).username || '').toLowerCase();
-    return h('div', { class: 'community-grid community-grid--' + Math.min(boards.length, 5) }, boards.map(([key, board]) =>
-      h('section', { class: 'board' }, h('h3', { text: t('rank.' + key) }),
-        h('ol', { class: 'rank-list' }, (board.top || []).map((row) => h('li', { class: row.jugador.toLowerCase() === me ? 'is-me' : '', tabindex: '0', role: 'button', title: t('rank.open'),
-          on: { click: () => openPlayer(row.jugador), keydown: (e) => { if (e.key === 'Enter') openPlayer(row.jugador); } } },
-          MEDALS[row.posicion - 1] ? h('img', { class: 'rank-medal', src: MEDALS[row.posicion - 1], alt: '#' + row.posicion }) : h('b', { text: row.posicion }),
-          h('span', { text: row.jugador, title: row.jugador }), h('em', { text: num(row.valor) })))),
-        h('p', { class: 'board__you', text: board.yo ? t('rank.you', { pos: board.yo.posicion, value: num(board.yo.valor) }) : t('rank.notYet') }))));
+    const max = Math.max(1, ...top.map((row) => row.valor));
+    const attrs = (row, cls) => ({ class: cls + (row.jugador.toLowerCase() === me ? ' is-me' : ''), tabindex: '0', role: 'button', title: t('rank.open'),
+      on: { click: () => openPlayer(row.jugador), keydown: (e) => { if (e.key === 'Enter') openPlayer(row.jugador); } } });
+    const chips = h('nav', { class: 'rank-tabs' }, keys.map((k) => h('button', { type: 'button', class: k === key ? 'is-on' : '', text: t('rank.' + k),
+      on: { click: () => { S.rankKey = k; render(); } } })));
+    const podium = h('ol', { class: 'rank-podium' }, top.slice(0, 3).map((row, i) => h('li', attrs(row, 'p' + (i + 1)),
+      MEDALS[i] ? h('img', { src: MEDALS[i], alt: '#' + (i + 1) }) : h('b', { text: i + 1 }),
+      h('span', { text: row.jugador }), h('em', { text: num(row.valor) }))));
+    const bar = (value) => { const u = h('u'); u.style.width = Math.max(2, Math.round(100 * value / max)) + '%'; return u; };
+    const list = h('ol', { class: 'rank-rows' }, top.slice(3).map((row) => h('li', attrs(row, ''),
+      h('b', { text: row.posicion }), h('span', { text: row.jugador }),
+      h('i', {}, bar(row.valor)),
+      h('em', { text: num(row.valor) }))));
+    const you = h('p', { class: 'rank-you', text: (board.yo ? t('rank.you', { pos: board.yo.posicion, value: num(board.yo.valor) }) : t('rank.notYet')) });
+    return h('div', { class: 'rank' }, data.temporada ? h('p', { class: 'rank-season' }, h('span', { text: data.temporada })) : null, chips, you, podium, list);
   }
 
   const SKILL_GROUPS = {
@@ -216,7 +227,7 @@
     if (!/^(?:UI_prof_|prof_)/i.test(String(value))) return String(value);
     return raw.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b\w/g, (c) => c.toUpperCase());
   }
-  const profileText = (value) => value && !/^(?:null|undefined)$/i.test(String(value).trim()) ? String(value) : '';
+  const profileText = (value) => { if (value == null || value === false || value === 0) return ''; var s = String(value).trim(); return /^(?:null|undefined|none|0)$/i.test(s) || !s ? '' : s; };
 
   /* El lienzo se conserva entre repintados: el contexto WebGL y el giro no se pierden. */
   function avatarStage(f) {
@@ -233,8 +244,11 @@
     const av = S.av;
     const player = f.jugador;
     const meta = [profileText(f.titulo), professionName(f.profesion), profileText(f.faccion)].filter(Boolean).join(' · ');
-    av.identity.replaceChildren(h('h3', { text: player }), meta ? h('p', { text: meta }) : null,
-      profileText(f.descripcion) ? h('span', { text: profileText(f.descripcion) }) : null);
+    var idKids = [h('h3', { text: player })];
+    if (meta) idKids.push(h('p', { text: meta }));
+    var desc = profileText(f.descripcion);
+    if (desc) idKids.push(h('span', { text: desc }));
+    av.identity.replaceChildren.apply(av.identity, idKids);
     av.hint.textContent = t('av.hint');
     const refreshControls = () => {
       av.poses.replaceChildren(...POSES.map((p) => h('button', { type: 'button', class: av.pose === p ? 'is-active' : '', text: t('av.pose.' + p),
@@ -319,7 +333,7 @@
   }
 
   function viewRules() {
-    const text = S.rules && typeof S.rules.texto === 'string' ? S.rules.texto : t(S.rules && S.rules.error ? 'mods.' + S.rules.error : 'mods.loading');
+    const text = window.RULES_ES;
     const box = h('div', { class: 'rules' }); let list = null;
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim(); if (!line) { list = null; continue; }
@@ -371,7 +385,7 @@
   function viewCommunity() {
     let body = S.communitySection === 'map' ? viewMap() : S.communitySection === 'ranking' ? viewRanking() : S.communitySection === 'profile' ? viewProfile() : S.communitySection === 'rules' ? viewRules() : viewSuggestions();
     return h('div', { class: 'community' }, communityNav(), h('div', { class: 'community__main' },
-      S.communitySection === 'map' ? null : comHead(S.communitySection), h('div', { class: 'community__body community__body--' + S.communitySection }, body)));
+      S.communitySection === 'map' || S.communitySection === 'profile' ? null : comHead(S.communitySection), h('div', { class: 'community__body community__body--' + S.communitySection }, body)));
   }
 
   async function loadSuggestions(andRender = true) { S.suggestions = await call('suggestions_list'); if (andRender) render(); }
@@ -981,6 +995,32 @@
     S.zombie = new window.FX.Zombie(cv);
     return h('div', { class: 'sup__art' }, cv);
   }
+  /* ---------- wiki ---------- */
+  const WIKI_PAGES = [
+    { id: 'intro', icon: 'home', title: 'wiki.intro' },
+    { id: 'mods', icon: 'folder', title: 'wiki.mods' },
+    { id: 'faq', icon: 'alert', title: 'wiki.faq' }
+  ];
+  function viewWiki() {
+    if (!S.wikiPage) S.wikiPage = 'intro';
+    const nav = h('nav', { class: 'wiki__nav' },
+      WIKI_PAGES.map((p) => h('button', { class: 'wiki__link' + (S.wikiPage === p.id ? ' is-active' : ''), type: 'button',
+        on: { click: () => { window.FX.sfx.blop(); S.wikiPage = p.id; render(); } } },
+        ico(p.icon), h('span', { text: t(p.title) }))));
+    const content = (window.WIKI && window.WIKI[S.lang] && window.WIKI[S.lang][S.wikiPage])
+      || (window.WIKI && window.WIKI.es && window.WIKI.es[S.wikiPage]) || [];
+    const body = h('div', { class: 'wiki__body' },
+      content.map((block) => {
+        if (block.type === 'h2') return h('h2', { class: 'wiki__h2', text: block.text });
+        if (block.type === 'h3') return h('h3', { class: 'wiki__h3', text: block.text });
+        if (block.type === 'list') return h('ul', { class: 'wiki__list' }, block.items.map((li) => h('li', { text: li })));
+        if (block.type === 'link') return h('p', { class: 'wiki__link' }, h('a', { href: block.url, text: block.text, on: { click: (e) => { e.preventDefault(); call('open_url', block.url); } } }));
+        return h('p', { class: 'wiki__p', text: block.text || '' });
+      }));
+    return h('div', { class: 'wiki' }, nav,
+      panel('p-wiki', 'file', t(WIKI_PAGES.find((p) => p.id === S.wikiPage).title), t('wiki.sub'), body));
+  }
+
   function viewSupport(d) {
     const s = S.support;
     const has = (name) => s && s.files && s.files.some((f) => f.toLowerCase().includes(name.split(' ')[0].replace('.txt', '').toLowerCase()));
@@ -1076,7 +1116,20 @@
       h('section', { class: 'panel p-gallery' }, gallery),
       panel('p-server-status', 'info', t('srvp.status'), t('srvp.statusSub'), statusPanel),
       panel('p-lore', 'globe', t('lore.title'), t('srvp.sub'),
-        h('div', { class: 'lore' }, h('div', { class: 'lore__cols' }, lore.map((pp) => h('p', { text: pp }))))));
+        h('div', { class: 'lore', on: { click: () => loreExpand(lore) } }, h('div', { class: 'lore__cols' }, lore.map((pp) => h('p', { text: pp }))),
+          h('div', { class: 'lore__expand' }, ico('eye'), h('span', { text: t('lore.expand') })))));
+  }
+  function loreExpand(lore) {
+    const ov = $('overlay'); ov.replaceChildren(); ov.hidden = false;
+    const close = () => { box.classList.add('lore-overlay--out'); setTimeout(() => { ov.hidden = true; ov.replaceChildren(); }, 300); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    const box = h('div', { class: 'lore-overlay' },
+      h('button', { class: 'lore-overlay__close', type: 'button', on: { click: close } }, ico('close')),
+      h('h2', { class: 'lore-overlay__title', text: t('lore.title') }),
+      h('div', { class: 'lore-overlay__body' }, lore.map((pp) => h('p', { text: pp }))));
+    ov.append(h('div', { class: 'lore-overlay__backdrop', on: { click: close } }), box);
+    requestAnimationFrame(() => box.classList.add('lore-overlay--in'));
   }
   function lightbox(src) {
     const ov = $('overlay'); ov.replaceChildren(); ov.hidden = false;
@@ -1256,7 +1309,7 @@
     topBanner(d);
     newsStrip(d);
     const v = $('view');
-    const views = { home: viewHome, install: viewInstall, account: viewAccount, community: viewCommunity, repair: viewRepair, support: viewSupport, server: viewServer };
+    const views = { home: viewHome, install: viewInstall, account: viewAccount, community: viewCommunity, repair: viewRepair, support: viewSupport, server: viewServer, wiki: viewWiki };
     v.replaceChildren(views[S.view](d));
     v.dataset.view = S.view;
     applyBars();

@@ -44,6 +44,28 @@ class Builder:
                     out[c["bone"]] = c["offset"]
         return out
 
+    @staticmethod
+    def _far(vertices, transform) -> bool:
+        center = [sum(v[a] for v in vertices) / len(vertices) for a in range(3)]
+        return math.hypot(*rig.apply(transform, center)) > 0.5
+
+    @staticmethod
+    def _shift(clusters: list, offsets: dict, column):
+        """Traslación común a todos los huesos entre el bind del cuerpo y el del fichero, o None."""
+        found = []
+        for c in clusters:
+            bind, link = rig.inverse(offsets[c["bone"]]), column(c["link"])
+            found.append([bind[i][3] - link[i][3] for i in range(3)])
+        same = sum(all(abs(d[i] - found[0][i]) < 0.03 for i in range(3)) for d in found)
+        return found[0] if same >= 0.8 * len(found) and math.hypot(*found[0]) > 0.1 else None
+
+    @staticmethod
+    def _rebind(clusters: list, offsets: dict):
+        """Mallas .x exportadas en otro espacio: todos sus huesos difieren del cuerpo en la misma matriz."""
+        found = [rig.mul(rig.inverse(offsets[c["bone"]]), c["offset"]) for c in clusters]
+        same = all(abs(m[r][k] - found[0][r][k]) < 0.05 for m in found for r in range(3) for k in range(4))
+        return found[0] if same else rig.identity()
+
     def _meshes(self, path: str, offsets: dict, bone: str, palette: dict, local=None):
         """Vertices en reposo, huesos y pesos de cada malla. palette: (hueso, con_offset) -> indice."""
         data = self._load(path)
@@ -53,9 +75,23 @@ class Builder:
         def slot(name, skinned):
             return palette.setdefault((name, skinned), len(palette))
 
+        # Los huesos de la mano no están en el bind del cuerpo: los aporta la propia malla.
+        for mesh in data["meshes"]:
+            for c in mesh["clusters"]:
+                if "offset" in c and c["bone"].startswith("Bip01_Prop"):
+                    offsets.setdefault(c["bone"], c["offset"])
+        skinned_file = any(c["bone"] in offsets for mesh in data["meshes"] for c in mesh["clusters"])
+
         for mesh in data["meshes"]:
             clusters = [c for c in mesh["clusters"] if c["bone"] in offsets]
+            # El juego no dibuja los restos sin piel (cubos de Blender) que acompañan a una malla con huesos.
+            if is_fbx and skinned_file and not clusters:
+                continue
             single_fbx_bind = is_fbx and len(clusters) == 1
+            # Con un solo hueso, si Transform no deja la malla junto a él, la ligadura sobra.
+            if single_fbx_bind and self._far(mesh["vertices"], [clusters[0]["transform"][k::4] for k in range(4)]):
+                clusters, single_fbx_bind = [], False
+            body_space = False
             if is_fbx or is_glb:
                 model = mesh["model"]
                 m = rig.identity()
@@ -65,15 +101,39 @@ class Builder:
                         m = rig.mul(m, part)
                 if clusters:
                     column = lambda x: [[x[k * 4 + i] for k in range(4)] for i in range(4)]
-                    # FBX: offset de piel = inverse(TransformLink) * Transform.
-                    # El offset lo aporta el cuerpo; aquí solo va Transform (espacio de la malla).
-                    # Pelo/barba modded suelen ser una malla ligada solo a Head. Su
-                    # Transform ya expresa los vértices en el espacio local del hueso.
-                    m = column(clusters[0]["transform"]) if single_fbx_bind else rig.mul(
-                        column(clusters[0]["link"]), column(clusters[0]["transform"]))
+                    # En el fichero, Transform va en espacio del hueso: Link * Transform = espacio de la malla.
+                    # Una malla ligada solo a un hueso se queda en el espacio local de ese hueso.
+                    m = column(clusters[0]["transform"])
+                    own = rig.mul(rig.inverse(offsets[clusters[0]["bone"]]), m)
+                    if not single_fbx_bind and all(abs(own[r][k] - (r == k)) < 0.05 for r in range(3) for k in range(4)):
+                        # Transform ya cuadra con el cuerpo: Link solo metería un giro de más.
+                        m = rig.identity()
+                    elif not single_fbx_bind:
+                        link = column(clusters[0]["link"])
+                        m = rig.mul(link, m)
+                        # Algunos mods exportan en centímetros: se mide contra el mismo hueso del cuerpo.
+                        bind = rig.inverse(offsets[clusters[0]["bone"]])
+                        shift = self._shift(clusters, offsets, column)
+                        here = math.hypot(*(link[i][3] for i in range(3)))
+                        body = math.hypot(*(bind[i][3] for i in range(3)))
+                        if shift:
+                            # El esqueleto del fichero está desplazado respecto al del cuerpo.
+                            m = rig.mul(rig.translation(shift), m)
+                        elif here > 1e-6 and body > 1e-6 and not 0.125 < body / here < 8.0:
+                            m = rig.mul(rig.scaling([body / here] * 3), m)
                 vertices = [rig.apply(rig.mul(MIRROR, m), v) for v in mesh["vertices"]]
+                # Exportado con Z como eje lateral: sin esto el prop sale girado un cuarto de vuelta.
+                if is_fbx and not clusters and data["settings"].get("CoordAxis") == [2]:
+                    turn = data["settings"].get("FrontAxisSign", [1])[0]
+                    vertices = [[-v[2], v[1], -turn * v[0]] for v in vertices]
+                if not clusters:
+                    # Los props gigantes sin piel (kayak, estuche) taparían al personaje.
+                    if is_fbx and max(max(v[a] for v in vertices) - min(v[a] for v in vertices) for a in range(3)) > 1.2:
+                        continue
+                    # Un prop sin huesos puede venir en el espacio del cuerpo o en el local del hueso.
+                    body_space = bone in offsets and max(v[1] for v in vertices) > 0.4
                 # La paleta ya convierte los ejes de los props rígidos; no los reflejes dos veces.
-                if not clusters and bone:
+                if not clusters and bone and not body_space:
                     vertices = [rig.apply(MIRROR, v) for v in vertices]
             else:
                 frames = data["frames"]
@@ -82,6 +142,8 @@ class Builder:
                 while name and not clusters:
                     m = rig.mul(frames[name]["local"], m)
                     name = frames[name]["parent"]
+                if clusters:
+                    m = self._rebind(clusters, offsets)
                 vertices = [rig.apply(m, v) for v in mesh["vertices"]]
             influences = [[] for _ in vertices]
             for c in clusters:
@@ -90,7 +152,7 @@ class Builder:
                     influences[i].append((w, index))
             if local is not None:
                 vertices = [rig.apply(local, v) for v in vertices]
-            fallback = slot(bone, False) if bone else slot("", False)
+            fallback = slot(bone, body_space) if bone else slot("", False)
             bones = []
             for found in influences:
                 best = sorted(found, reverse=True)[:4]
@@ -167,15 +229,19 @@ class Builder:
         for node in reversed(self.index.hair_styles[kind]):
             if node["name"] != style or node["sex"] not in (sex, "style"):
                 continue
-            model = self.index.asset("models_x", node["model"], (".fbx", ".x"))
+            model = self.index.asset("models_x", node["model"], (".fbx", ".x", ".glb"))
             texture = self.index.asset("textures", node["texture"], (".png",))
             return (model, texture) if model and texture else None
         return None
 
     def _model(self, item_type: str, props: dict) -> dict | None:
         ref = props.get("StaticModel") or props.get("WeaponSprite") or props.get("WorldStaticModel")
-        if not ref and props.get("WeaponSpritesByIndex"):
-            ref = props["WeaponSpritesByIndex"].split(";")[0]
+        if not ref:
+            for by_index in ("StaticModelsByIndex", "WeaponSpritesByIndex", "WorldStaticModelsByIndex"):
+                val = props.get(by_index)
+                if val:
+                    ref = val.split(";")[0]
+                    break
         ref = ref or item_type.rsplit(".", 1)[-1]
         module = item_type.split(".", 1)[0]
         candidates = [ref, f"{module}.{ref}", f"Base.{ref}"] if "." in ref else [f"{module}.{ref}", f"Base.{ref}"]
@@ -218,11 +284,32 @@ class Builder:
                 parts.append(self._part(vertices, corners, bones, [self._layer(texture)], tag=tag))
             return True
 
-        for entry in entries:
+        type_fallback = {"Rifle": "rifle_back", "Holster": "holster_right", "HolsterSmall": "holster_ankle",
+                         "Back": "back", "BigWeapon": "big_w_back", "BigBlade": "blade_back",
+                         "Knife": "belt_right", "Shovel": "shovel_back", "Hammer": "belt_right",
+                         "Screwdriver": "belt_left_screwdriver", "Sword": "blade_back",
+                         "Walkie": "walkie_belt_right", "Wrench": "wrench_right",
+                         "Nightstick": "nightstick_right", "Guitar": "back_guitar",
+                         "GuitarAcoustic": "back_guitar_acoustic", "Saucepan": "saucepan_back",
+                         "MeatCleaver": "meatcleaver_right", "Racket": "racket_back",
+                         "Pan": "fryingpan_back", "Bedroll": "bedroll_bottom",
+                         "Webbing": "webbing_right_knife", "NotKnife": "belt_right"}
+        slot_order = {"Back": 0, "Shoulder": 1, "Belt": 2, "Hip": 3, "Thigh": 4, "Shin": 5, "Ankle": 6}
+        def slot_key(e):
+            donde = e.get("donde", "")
+            for name, rank in slot_order.items():
+                if name in donde:
+                    return rank
+            return 99
+        for entry in sorted(entries, key=slot_key):
             item_type = self.index.full_type(entry.get("id", ""))
             props = self.index.items.get(item_type or "")
             attachment_name = self.index.attached_locations.get(entry.get("donde", ""))
             target = body_attachments.get(attachment_name or "")
+            if not target and props:
+                fb = type_fallback.get(props.get("AttachmentType", ""))
+                if fb:
+                    target = body_attachments.get(fb)
             model = self._model(item_type or "", props or {}) if props else None
             if not (item_type and target and model):
                 missing.append(entry.get("id", ""))
@@ -235,23 +322,36 @@ class Builder:
             saya = None
             if "Wakizashi" in leaf:
                 saya = ("objects/WakizashiSayaHip", "Saya" + leaf.removeprefix("NihontoWakizashi"))
+            elif "NihontoKatana" in leaf:
+                saya = ("objects/KatanaSayaBack", "Saya" + leaf.removeprefix("NihontoKatana"))
+            elif "Odachi" in leaf:
+                saya = ("objects/OdachiSayaBack", "Saya" + leaf.removeprefix("NihontoOdachi"))
             if saya and "Scabbard" in entry.get("donde", ""):
-                # Nihonto viste vainas estáticas ya colocadas en el hueso; no son el
-                # modelo genérico de inventario transformado por el attachment.
                 append_model({"mesh": saya[0], "texture": saya[1]}, target,
-                             f"{item_type}:scabbard", direct=True)
+                             f"{item_type}:scabbard")
         return parts, missing
 
-    def scene(self, worn: list, look: dict | None = None, equipment: list | None = None) -> dict:
+    def _female_face(self, worn: list) -> bool:
+        """Fichas sin aspecto: la textura de la cara de mod dice el sexo."""
+        for entry in worn:
+            label = entry.get("id", "") if isinstance(entry, dict) else str(entry)
+            if "face" in label.lower():
+                item = self.index.resolve(label, False)
+                if not item.get("error") and any(os.path.basename(t).lower().startswith("female") for t in item["textures"]):
+                    return True
+        return False
+
+    def scene(self, worn: list,look: dict | None = None, equipment: list | None = None) -> dict:
         """worn: nombres o {id, tc, bt, tinte}. look: {f, piel, pelo, barba, tinte}."""
         look = look or {}
-        female = bool(look.get("f"))
-        sex = "female" if female else "male"
+        female = bool(look["f"]) if "f" in look else self._female_face(worn)
+        sex ="female" if female else "male"
         palette: dict = {}
         hidden: set[str] = set()
         offsets = self._offsets(sex)
         parts, missing, painted, seen = [], [], [], set()
         hat_category = "default"
+        shod = any("Shoes" in (e.get("id", "") if isinstance(e, dict) else str(e)) for e in worn)
         for entry in worn:
             entry = entry if isinstance(entry, dict) else {"id": entry}
             label = entry.get("id") or entry.get("n") or ""
@@ -269,6 +369,10 @@ class Builder:
                 layers = [self._layer(texture, entry.get("tinte"), item["tint"])] if texture else []
                 hidden.update(name for index in item["masks"] for name in MASKS.get(index, ()))
                 for vertices, corners, bones in self._meshes(item["model"], offsets, item["bone"], palette):
+                    if shod and label.startswith("TOC.Prost_"):
+                        # El pie de la prótesis asoma como una placa por debajo del calzado.
+                        corners = [c for i in range(0, len(corners), 3) for c in corners[i:i + 3]
+                                   if any(vertices[k[0]][1] > 0.045 for k in corners[i:i + 3])]
                     parts.append(self._part(vertices, corners, bones, layers))
             elif texture:
                 name = item["type"].lower()
@@ -294,9 +398,8 @@ class Builder:
         erase = [self._png(p) for p in (self._file(f"textures/body/masks/{name}.png") for name in sorted(hidden)) if p]
         for vertices, corners, bones in self._meshes(body, offsets, "", palette):
             parts.insert(0, self._part(vertices, corners, bones, layers, erase))
-        equipment_parts, equipment_missing = self._equipment(equipment or [], sex, offsets, palette)
-        parts.extend(equipment_parts)
-        missing.extend(equipment_missing)
+        # Equipo (armas/objetos en mano) desactivado: demasiados modelos de mods con
+        # attachments inconsistentes. Solo se muestra el personaje vestido.
         keys = list(palette)
         anims = {label: self._animation(name, keys, offsets, speed, loop) for label, (name, speed, loop) in ANIMS.items()}
         return {"parts": parts, "missing": missing, "anims": {k: v for k, v in anims.items() if v}}

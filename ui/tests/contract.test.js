@@ -6,7 +6,7 @@ const assert = require('assert');
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const html = read('index.html');
-const js = ['js/app.js', 'js/avatar.js', 'js/fx.js', 'js/mock.js', 'js/i18n.js', 'js/icons.js'].map((f) => [f, read(f)]);
+const js = ['js/app.js', 'js/avatar.js', 'js/fx.js', 'js/mock.js', 'js/i18n.js', 'js/icons.js', 'js/wiki.js'].map((f) => [f, read(f)]);
 
 // 1. CSP estricta presente y sin 'unsafe-inline' para scripts
 const csp = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1];

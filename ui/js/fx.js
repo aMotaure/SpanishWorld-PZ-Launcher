@@ -172,5 +172,53 @@
     if (music.ctx) (document.hidden ? music.ctx.suspend() : music.ctx.resume());
   });
 
-  window.FX = { matrix, Zombie, music, reduced };
+  /* ---------- Efectos de sonido hover ---------- */
+  const sfx = {
+    ctx: null,
+    _ensure() {
+      if (this.ctx) return this.ctx;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      this.ctx = new AC();
+      return this.ctx;
+    },
+    _lastBlop: 0,
+    blop() {
+      if (reduced.matches || music.muted) return;
+      const now = performance.now();
+      if (now - this._lastBlop < 80) return;
+      this._lastBlop = now;
+      const c = this._ensure(); if (!c) return;
+      if (c.state === 'suspended') c.resume();
+      const t = c.currentTime;
+      const o = c.createOscillator(); const g = c.createGain();
+      const hp = c.createBiquadFilter();
+      o.type = 'square'; o.frequency.value = 800;
+      hp.type = 'highpass'; hp.frequency.value = 400;
+      g.gain.setValueAtTime(0.03, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+      o.connect(hp).connect(g).connect(c.destination);
+      o.start(t); o.stop(t + 0.04);
+    },
+    _lastAction: 0,
+    action() {
+      if (reduced.matches || music.muted) return;
+      const now = performance.now();
+      if (now - this._lastAction < 120) return;
+      this._lastAction = now;
+      const c = this._ensure(); if (!c) return;
+      if (c.state === 'suspended') c.resume();
+      const t = c.currentTime;
+      for (let i = 0; i < 3; i++) {
+        const o = c.createOscillator(); const g = c.createGain();
+        o.type = 'square'; o.frequency.value = [1000, 1200, 1500][i];
+        g.gain.setValueAtTime(0.04, t + i * 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.05 + 0.03);
+        o.connect(g).connect(c.destination);
+        o.start(t + i * 0.05); o.stop(t + i * 0.05 + 0.04);
+      }
+    }
+  };
+
+  window.FX = { matrix, Zombie, music, reduced, sfx };
 })();

@@ -224,7 +224,7 @@ class Index:
         if not data:
             return {"label": label, "type": full, "error": "sin xml"}
         ref = data["female" if female else "male"]
-        model = self.asset("models_x", ref, (".fbx", ".x")) if ref else None
+        model = self.asset("models_x", ref, (".fbx", ".x", ".glb")) if ref else None
         choices, bases = ([self.asset("textures", r, (".png",)) for r in data[key]] for key in ("textures", "base"))
         textures = [t for t in choices + bases if t]
         return {"label": label, "type": full, "model": model, "textures": textures, "choices": choices, "bases": bases, "masks": data["masks"],
