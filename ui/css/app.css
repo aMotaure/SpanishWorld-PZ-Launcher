@@ -991,3 +991,19 @@ html { scroll-behavior: smooth; }
 
 /* Guide progress bar pulse when active */
 .guide__bar[style*="width"] { transition: width .4s cubic-bezier(.4, 0, .2, 1); }
+
+.vpwin { position: fixed; inset: 0; z-index: 28; display: grid; place-items: center; background: rgba(5, 5, 14, .86); }
+.vpwin__card { width: min(720px, 92vw); max-height: 90vh; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px;
+  background: var(--panel); border: 1px solid var(--vio2); border-radius: 12px; box-shadow: var(--glow); }
+.vpwin__card h3 { color: var(--cyan); }
+.vpwin__presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.vpwin__list { flex: 1; min-height: 120px; overflow-y: auto; padding-right: 6px; }
+.vpwin__list h4 { margin: 10px 0 4px; color: var(--pink); }
+.vpwin__row { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+.vpwin__row:hover { background: var(--panel2); }
+.vpwin__row.is-on { background: rgba(43, 241, 254, .09); }
+.vpwin__row input { accent-color: var(--cyan); width: 15px; height: 15px; }
+.vpwin__name { flex: 1; }
+.vpwin__tag { font-style: normal; font-size: 11px; color: var(--amber); }
+.vpwin__mb, .vpwin__ok, .vpwin__sum { color: var(--txt2); font-size: 12px; }
+.vpwin__ok { color: var(--green); }

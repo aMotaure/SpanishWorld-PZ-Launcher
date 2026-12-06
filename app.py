@@ -20,7 +20,7 @@ from swl import approvals
 from swl.avatar.service import AvatarService
 from swl.backup import BackupSession
 from swl import (__version__, account, accountcheck, collection, config, diag, flow, gamewatch, i18n_out, launch, modorder, ram, suggestions,
-                 repair, serverquery, serverstatus, steam, support, system_info, update, zombiebuddy)
+                 repair, serverquery, serverstatus, steam, support, system_info, update, viewpoint, zombiebuddy)
 
 APP_TITLE = "SpanishWorld PZ Launcher"
 MIN_COMMIT_GB = 18  # memoria comprometida libre que necesita el juego con toda la coleccion (medido 30/11-01/12)
@@ -585,6 +585,49 @@ class Api:
         write_log(f"jar {jar.mod_id} {jar.jar_hash[:12]}: {'permitido' if allow else 'denegado'} por el jugador")
         self._pending_jars.pop(jar.jar_hash, None)
         return {"ok": True}
+
+    # ---------- primera persona ----------
+    def viewpoint_state(self) -> dict:
+        try:
+            libs = steam.get_libraries(steam.get_steam_path())
+            return {"ok": True, "mods": viewpoint.state(libs)}
+        except Exception as exc:  # noqa: BLE001
+            write_log("viewpoint_state: " + traceback.format_exc())
+            return {"ok": False, "error": str(exc)}
+
+    def viewpoint_download(self, workshop_id: str = "") -> dict:
+        known = {m.workshop_id for m in viewpoint.CATALOG}
+        collection.open_in_steam(workshop_id if workshop_id in known else viewpoint.COLLECTION_ID)
+        return {"ok": True}
+
+    def viewpoint_apply(self, selected: list) -> dict:
+        try:
+            if not isinstance(selected, list):
+                return {"ok": False, "error": "Datos no válidos."}
+            if steam.is_game_running():
+                return {"ok": False, "error": "game_running"}
+            libs = steam.get_libraries(steam.get_steam_path())
+            mods = viewpoint.resolve([str(m) for m in selected])
+            pending = viewpoint.missing(libs, mods)
+            if pending:
+                return {"ok": False, "error": "missing", "missing": pending}
+            if mods:
+                st = account.load_settings()
+                game = st.get("game_dir")
+                if not (game and steam.is_valid_game_dir(game)):
+                    game = steam.find_game(libs)
+                if not (game and zombiebuddy.status(game, libs, self._cfg).installed):
+                    return {"ok": False, "error": "no_zombiebuddy"}
+            viewpoint.write(mods, BackupSession())
+            write_log(f"primera persona: {len(mods)} mods activos")
+            wids = [m.workshop_id for m in viewpoint.CATALOG if m.mod_id in mods]
+            dirs = {w: s.path for w, s in steam.workshop_status(libs, wids).items() if s.path}
+            jars = [j for j in approvals.collect_jars(dirs, set()) if j.mod_id in mods]
+            jars = approvals.prefer_local(jars, os.path.join(os.path.expanduser("~"), "Zomboid"))
+            return {"ok": True, "active": mods, "jars": self._jar_cards(approvals.undecided(jars))}
+        except Exception as exc:  # noqa: BLE001
+            write_log("viewpoint_apply: " + traceback.format_exc())
+            return {"ok": False, "error": str(exc)}
 
     def community_news(self) -> dict:
         client = self._suggestions_client()

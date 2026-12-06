@@ -728,6 +728,74 @@
       setTimeout(poll, 500);
     })();
   }
+  /* ---------- primera persona (Viewpoint) ---------- */
+  async function viewpointWindow() {
+    const r = await call('viewpoint_state');
+    if (!r || !r.ok) { toast((r && r.error) || t('err.generic'), 'bad'); return; }
+    let mods = r.mods;
+    let chosen = new Set(mods.filter((m) => m.active).map((m) => m.id));
+    const byId = () => new Map(mods.map((m) => [m.id, m]));
+    const name = (m) => (S.lang === 'en' && window.VP_EN[m.id]) || m.name;
+    const turn = (id, on) => {
+      const map = byId();
+      if (on) { chosen.add(id); map.get(id).requires.forEach((dep) => turn(dep, true)); return; }
+      chosen.delete(id);
+      mods.filter((m) => m.requires.includes(id) && chosen.has(m.id)).forEach((m) => turn(m.id, false));
+    };
+    const box = h('div', { class: 'vpwin', role: 'dialog', 'aria-modal': 'true' });
+    const list = h('div', { class: 'vpwin__list' });
+    const sum = h('p', { class: 'vpwin__sum' });
+    const preset = (ids) => { chosen = new Set(); ids.forEach((id) => turn(id, true)); paint(); };
+    const row = (m) => {
+      const check = h('input', { type: 'checkbox', on: { change: (e) => { turn(m.id, e.target.checked); paint(); } } });
+      check.checked = chosen.has(m.id);
+      return h('label', { class: 'vpwin__row' + (chosen.has(m.id) ? ' is-on' : '') }, check,
+        h('span', { class: 'vpwin__name', text: name(m) }),
+        m.partial ? h('em', { class: 'vpwin__tag', text: t('vp.partial') }) : null,
+        h('span', { class: 'vpwin__mb', text: m.mb + ' MB' }),
+        m.downloaded ? h('span', { class: 'vpwin__ok', text: t('vp.downloaded') })
+          : h('button', { class: 'jarask__link', type: 'button', text: t('vp.get'), on: { click: (e) => { e.preventDefault(); call('viewpoint_download', m.workshop_id); } } }));
+    };
+    function paint() {
+      const top = list.scrollTop;
+      list.replaceChildren(h('h4', { text: t('vp.recommended') }), ...mods.filter((m) => m.recommended).map(row),
+        h('h4', { text: t('vp.extras') }), ...mods.filter((m) => !m.recommended && !m.partial).map(row),
+        h('h4', { text: t('vp.partialTitle') }), h('p', { class: 'note', text: t('vp.partialNote') }), ...mods.filter((m) => m.partial).map(row));
+      list.scrollTop = top;
+      const picked = mods.filter((m) => chosen.has(m.id));
+      const sizes = new Map(picked.map((m) => [m.workshop_id, m.mb]));
+      sum.textContent = t('vp.sum', { n: picked.length, mb: [...sizes.values()].reduce((a, b) => a + b, 0) });
+    }
+    const apply = async () => {
+      const res = await call('viewpoint_apply', [...chosen]);
+      if (res && res.ok) {
+        if (res.jars.length) await askJars(res.jars);
+        toast(t(res.active.length ? 'vp.saved' : 'vp.off', { n: res.active.length }), 'ok');
+        box.remove(); return;
+      }
+      const code = res && res.error;
+      if (code === 'missing') {
+        toast(t('vp.missing', { n: res.missing.length }), 'bad');
+        const fresh = await call('viewpoint_state'); if (fresh && fresh.ok) { mods = fresh.mods; paint(); }
+        return;
+      }
+      toast(code === 'game_running' ? t('vp.gameOpen') : code === 'no_zombiebuddy' ? t('vp.needInstall') : code || t('err.generic'), 'bad');
+    };
+    const button = (key, fn, ghost) => h('button', { class: 'ls__btn' + (ghost ? ' ls__btn--ghost' : ''), type: 'button', text: t(key), on: { click: () => { window.FX.sfx.action(); fn(); } } });
+    box.append(h('div', { class: 'vpwin__card' },
+      h('h3', { text: t('vp.title') }),
+      h('p', { class: 'note', text: t('vp.intro') }),
+      h('div', { class: 'vpwin__presets' },
+        button('vp.pickRec', () => preset(mods.filter((m) => m.recommended).map((m) => m.id)), true),
+        button('vp.pickAll', () => preset(mods.map((m) => m.id)), true),
+        button('vp.pickNone', () => preset([]), true),
+        button('vp.collection', () => call('viewpoint_download', ''), true)),
+      list, sum,
+      h('div', { class: 'jarask__btns' }, button('vp.apply', apply), button('vp.close', () => box.remove(), true))));
+    paint();
+    document.body.append(box);
+  }
+
   function heroBand(d) {
     const [label, icon, fn] = ctaFor(d);
     const fake = d.server && d.server.verified === false;
@@ -743,7 +811,7 @@
         hexButton(t(label), icon, fn, { disabled: fake && label === 'cta.play' }),
         h('p', { class: 'hero__status' + (d.ready_to_play ? ' is-ok' : '') }, ico(d.ready_to_play ? 'checkCircle' : 'alert'),
           h('span', { text: status + ' · v' + d.version + ' · ' + d.server.host + ':' + d.server.port }))),
-      h('div', { class: 'hero__side' }, secondary, serverChip(d), autoJoinButton(d)));
+      h('div', { class: 'hero__side' }, secondary, ghostButton(t('vp.open'), 'play', viewpointWindow, 'ghostbtn--hero'), serverChip(d), autoJoinButton(d)));
   }
   function advPanel(d) {
     const r = d.ram; const cur = S.ram || r.current || r.recommended;
