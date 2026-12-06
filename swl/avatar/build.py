@@ -355,7 +355,8 @@ class Builder:
         for entry in worn:
             entry = entry if isinstance(entry, dict) else {"id": entry}
             label = entry.get("id") or entry.get("n") or ""
-            if label in seen:
+            # No hay armas en el visor: las vainas cuentan como ropa puesta y se verían solas.
+            if label in seen or "saya" in label.lower() or "scabbard" in label.lower():
                 continue
             seen.add(label)
             item = self.index.resolve(label, female)

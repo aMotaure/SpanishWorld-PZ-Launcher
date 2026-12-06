@@ -312,11 +312,27 @@
       h('div', { class: 'dos__two' },
         block(t('dos.profile'), radar(levels), h('p', { class: 'dos__sumline', text: t('dos.totals', { levels: totalLevels, maxed }) })),
         h('div', { class: 'dos__side' },
-          block(t('dos.weapon'), f.arma_favorita ? h('p', { class: 'dos__weapon', text: t('dos.weaponLine', { name: f.arma_favorita.nombre, kills: f.arma_favorita.bajas }) }) : h('p', { class: 'note', text: t('dos.later') })),
+          block(t('dos.weapon'), f.arma_favorita ? h('div', { class: 'dos__weapon' }, weaponIcon(f.arma_favorita.icono), h('p', { text: t('dos.weaponLine', { name: f.arma_favorita.nombre, kills: f.arma_favorita.bajas }) })) : h('p', { class: 'note', text: t('dos.later') })),
           block(t('dos.traits'), chips(f.rasgos)),
           block(t('dos.clothes'), chips(f.ropa)))),
       block(t('dos.skills'), h('div', { class: 'dos__groups' }, Object.entries(SKILL_GROUPS).map(([key, ids]) => group(key, ids)),
         others.length ? group('other', others) : null)));
+  }
+
+  function weaponIcon(icon) {
+    if (!icon) return null;
+    const img = h('img', { alt: '' });
+    if (!icon.box) { img.src = icon.src; return img; }
+    const page = new Image();
+    page.onload = () => {
+      const [x, y, w, hh] = icon.box;
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = hh;
+      canvas.getContext('2d').drawImage(page, x, y, w, hh, 0, 0, w, hh);
+      img.src = canvas.toDataURL();
+    };
+    page.src = icon.src;
+    return img;
   }
 
   function viewProfile() {

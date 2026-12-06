@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 
 from .build import Builder
+from .icons import item_icon
 from .resolver import Index, media_roots
 
 class AvatarService:
@@ -45,6 +46,11 @@ class AvatarService:
             if self._builder is None:
                 self._builder = Builder(self._index())
             return self._builder.index.display_name(full)
+
+    def item_icon(self, full: str) -> dict | None:
+        self.prepare()
+        with self._lock:
+            return item_icon(self._builder.index, media_roots(self._cfg), full)
 
     def scene(self, ficha: dict) -> dict:
         worn = ficha.get("prendas") or ficha.get("ropa") or []

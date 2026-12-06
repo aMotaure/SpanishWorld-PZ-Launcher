@@ -496,7 +496,9 @@ class Api:
             try:
                 if self._avatar is None:
                     self._avatar = AvatarService(self._cfg)
-                weapon["nombre"] = self._avatar.item_name(weapon["nombre"])
+                full = weapon["nombre"]
+                weapon["nombre"] = self._avatar.item_name(full)
+                weapon["icono"] = self._avatar.item_icon(full)
             except Exception:  # noqa: BLE001
                 write_log("nombre de arma: " + traceback.format_exc())
         return data

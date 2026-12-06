@@ -677,7 +677,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .radar { width: 100%; height: 246px; }
 .radar__sum { fill: var(--cyan); font: 700 9.5px "Outfit"; }
 .dos__sumline { text-align: center; font-size: 11px; color: var(--cyan); }
-.dos__weapon { font: 800 13px "Outfit"; }
+.dos__weapon { display: flex; align-items: center; gap: 10px; font: 800 13px "Outfit"; }
+.dos__weapon img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
 .dos__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
 .dos__group h4 { color: var(--cyan); }
 .dos .dos__bars { display: flex; flex-direction: column; gap: 2px; max-height: none; overflow: visible; }
