@@ -827,7 +827,7 @@
         hexButton(t(label), icon, fn, { disabled: fake && label === 'cta.play' }),
         h('p', { class: 'hero__status' + (d.ready_to_play ? ' is-ok' : '') }, ico(d.ready_to_play ? 'checkCircle' : 'alert'),
           h('span', { text: status + ' · v' + d.version + ' · ' + d.server.host + ':' + d.server.port }))),
-      h('div', { class: 'hero__side' }, secondary, ghostButton(t('vp.open'), 'play', viewpointWindow, 'ghostbtn--hero'), serverChip(d), autoJoinButton(d)));
+      h('div', { class: 'hero__side' }, h('div', { class: 'hero__btns' }, secondary, ghostButton(t('vp.open'), 'play', viewpointWindow, 'ghostbtn--hero')), serverChip(d), autoJoinButton(d)));
   }
   function advPanel(d) {
     const r = d.ram; const cur = S.ram || r.current || r.recommended;
@@ -858,9 +858,9 @@
           if (res && res.ok) { toast(t('adv.saved', { xms: S.ram.xms, xmx: S.ram.xmx }), 'ok'); refresh(); } else toast((res && res.error) || t('err.generic'), 'bad');
         }, 'ghostbtn--small'),
         h('span', { class: 'badge' }, ico('check'), h('span', { text: t('adv.rec') + ': ' + r.recommended.xms + '-' + r.recommended.xmx + ' GB' }))),
-      h('div', { class: 'ramrow' }, h('label', { class: 'ramrow__item' }, ico('cpu'), h('span', { text: t('adv.tex') }), selTex)),
-      selTex.value === '0' ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.texWarn') }))
-        : r.low_ram ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.low') })) : null,
+      h('div', { class: 'ramrow' }, h('label', { class: 'ramrow__item' }, ico('cpu'), h('span', { text: t('adv.tex') }), selTex),
+        selTex.value === '0' ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.texWarn') }))
+          : r.low_ram ? h('p', { class: 'note note--warn' }, ico('alert'), h('span', { text: t('adv.low') })) : null),
       h('div', { class: 'pathwrap' }, h('span', { class: 'pathwrap__label' }, ico('folder'), h('span', { text: t('adv.path') })), pathRow));
   }
   async function chooseDir() {
