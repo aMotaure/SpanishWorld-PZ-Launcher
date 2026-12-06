@@ -1007,6 +1007,10 @@ html { scroll-behavior: smooth; }
 .vpwin__row.is-on { background: rgba(43, 241, 254, .09); }
 .vpwin__row input { accent-color: var(--cyan); width: 15px; height: 15px; }
 .vpwin__name { flex: 1; }
+.vpwin__page { text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.vpwin__page:hover, .modcard__link:hover { color: var(--cyan); text-decoration: underline; }
+.modcard__link { cursor: pointer; }
+.vpwin__no { color: var(--amber); font-size: 12px; }
 .vpwin__tag { font-style: normal; font-size: 11px; color: var(--amber); }
 .vpwin__mb, .vpwin__ok, .vpwin__sum { color: var(--txt2); font-size: 12px; }
 .vpwin__ok { color: var(--green); }

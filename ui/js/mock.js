@@ -182,6 +182,7 @@
     },
     open_folder: async () => ({ ok: true }),
     open_url: async () => ({ ok: true }),
+    open_workshop: async () => ({ ok: true }),
     choose_game_dir: async () => ({ path: null }),
     window_maximize: () => ({ ok: true, full: false }),
     window_minimize: async () => ({ ok: true }),

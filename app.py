@@ -993,6 +993,14 @@ class Api:
         write_log(f"open_folder: rechazada una ruta fuera de soporte ({clean(path, 120)})")
         return {"ok": False}
 
+    def open_workshop(self, ref: str) -> dict:
+        """Ficha de un mod en el navegador; solo se aceptan ids del Workshop, nunca URLs ajenas."""
+        found = re.search(r"(?:^|[?&]id=)(\d{5,12})(?:$|&)", str(ref))
+        if not found:
+            return {"ok": False}
+        webbrowser.open(collection.page_url(found[1]))
+        return {"ok": True}
+
     def open_url(self, url: str) -> dict:
         """Solo URLs exactas de la configuracion firmada (redes y coleccion)."""
         allowed = {u for u in self._cfg.get("links", {}).values() if isinstance(u, str) and u.startswith("https://")}

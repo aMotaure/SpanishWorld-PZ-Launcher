@@ -1,4 +1,4 @@
-/* Textos de la interfaz en espanol e ingles. */
+﻿/* Textos de la interfaz en espanol e ingles. */
 'use strict';
 window.I18N = {
   es: {
@@ -258,15 +258,20 @@ window.LORE = {
 };
 
 Object.assign(window.I18N.es, {
-  "vp.open": "Primera persona",
-  "vp.title": "Primera persona (Viewpoint)",
+  "vp.open": "Viewpoint",
+  "vp.title": "Viewpoint (primera persona)",
   "vp.intro": "Son mods solo para tu PC: el servidor no los necesita. Spanish World no ha probado todos en juego. Consumen memoria y gráfica.",
   "vp.recommended": "Recomendados",
   "vp.extras": "Extras",
   "vp.partialTitle": "Con funciones limitadas",
   "vp.partialNote": "Funcionan para ti, pero lo que se comparte con otros jugadores necesita el servidor y puede no verse.",
   "vp.partial": "limitado",
-  "vp.downloaded": "descargado",
+  "vp.downloaded": "suscrito",
+  "vp.notSub": "sin suscribir",
+  "vp.sub": "Suscribirme",
+  "vp.unsub": "Quitar suscripción",
+  "vp.page": "Abrir la ficha en Steam (navegador)",
+  "vp.subHint": "Se abre la ficha de Steam: allí se pulsa Suscribirse o Cancelar suscripción",
   "vp.get": "Descargar",
   "vp.sum": "{n} mods elegidos · {mb} MB",
   "vp.pickRec": "Solo recomendados",
@@ -275,22 +280,27 @@ Object.assign(window.I18N.es, {
   "vp.collection": "Colección en Steam",
   "vp.apply": "Aplicar",
   "vp.close": "Cerrar",
-  "vp.saved": "Primera persona lista: {n} mods activos.",
-  "vp.off": "Primera persona desactivada.",
+  "vp.saved": "Viewpoint listo: {n} mods activos.",
+  "vp.off": "Viewpoint desactivado.",
   "vp.missing": "Faltan {n} mods por descargar: suscríbete en Steam y vuelve a pulsar Aplicar.",
   "vp.gameOpen": "Cierra Project Zomboid antes de aplicar los cambios.",
   "vp.needInstall": "Primero completa la instalación del servidor (falta ZombieBuddy).",
 });
 Object.assign(window.I18N.en, {
-  "vp.open": "First person",
-  "vp.title": "First person (Viewpoint)",
+  "vp.open": "Viewpoint",
+  "vp.title": "Viewpoint (first person)",
   "vp.intro": "These mods are only for your PC: the server does not need them. Spanish World has not tested all of them in game. They use memory and GPU.",
   "vp.recommended": "Recommended",
   "vp.extras": "Extras",
   "vp.partialTitle": "Limited features",
   "vp.partialNote": "They work for you, but what is shared with other players needs the server and may not show.",
   "vp.partial": "limited",
-  "vp.downloaded": "downloaded",
+  "vp.downloaded": "subscribed",
+  "vp.notSub": "not subscribed",
+  "vp.sub": "Subscribe",
+  "vp.unsub": "Unsubscribe",
+  "vp.page": "Open the Steam page (browser)",
+  "vp.subHint": "Opens the Steam page: click Subscribe or Unsubscribe there",
   "vp.get": "Download",
   "vp.sum": "{n} mods selected · {mb} MB",
   "vp.pickRec": "Recommended only",

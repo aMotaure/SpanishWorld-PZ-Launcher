@@ -420,7 +420,7 @@
       h('select', { on: { change: (e) => { S.modState=e.target.value; render(); } } }, ['all','pendiente','estudio','aceptado','rechazado'].map((x) => h('option', { value:x, selected:x===S.modState }, t('mods.state.'+x)))));
     const cards = visible.map((m) => h('article', { class: 'modcard' },
       m.preview_data ? h('img', { class: 'modcard__img', src: m.preview_data, alt: '' }) : h('div', { class: 'modcard__img modcard__img--empty' }),
-      h('div', { class: 'modcard__body' }, h('div', { class: 'modcard__top' }, h('h3', { text: m.titulo }), h('span', { class: 'modstate modstate--' + m.estado, text: t('mods.state.' + m.estado) })),
+      h('div', { class: 'modcard__body' }, h('div', { class: 'modcard__top' }, h('h3', { class: 'modcard__link', title: t('vp.page'), text: m.titulo, on: { click: () => call('open_workshop', m.url) } }), h('span', { class: 'modstate modstate--' + m.estado, text: t('mods.state.' + m.estado) })),
         h('p', { class: 'modcard__meta', text: t('mods.meta', { subs: m.subs || 0, author: m.autor || '—' }) }),
         m.ya_instalado ? h('b', { class: 'modcard__installed', text: t('mods.installed') }) : null,
         m.motivo ? h('p', { class: 'modcard__reason', text: m.motivo }) : null,
@@ -765,12 +765,13 @@
     const row = (m) => {
       const check = h('input', { type: 'checkbox', on: { change: (e) => { turn(m.id, e.target.checked); paint(); } } });
       check.checked = chosen.has(m.id);
+      const page = (e) => { e.preventDefault(); e.stopPropagation(); call('open_workshop', m.workshop_id); };
       return h('label', { class: 'vpwin__row' + (chosen.has(m.id) ? ' is-on' : '') }, check,
-        h('span', { class: 'vpwin__name', text: name(m) }),
+        h('button', { class: 'vpwin__name vpwin__page', type: 'button', title: t('vp.page'), text: name(m), on: { click: page } }),
         m.partial ? h('em', { class: 'vpwin__tag', text: t('vp.partial') }) : null,
         h('span', { class: 'vpwin__mb', text: m.mb + ' MB' }),
-        m.downloaded ? h('span', { class: 'vpwin__ok', text: t('vp.downloaded') })
-          : h('button', { class: 'jarask__link', type: 'button', text: t('vp.get'), on: { click: (e) => { e.preventDefault(); call('viewpoint_download', m.workshop_id); } } }));
+        m.downloaded ? h('span', { class: 'vpwin__ok', text: t('vp.downloaded') }) : h('span', { class: 'vpwin__no', text: t('vp.notSub') }),
+        h('button', { class: 'jarask__link', type: 'button', text: t(m.downloaded ? 'vp.unsub' : 'vp.sub'), title: t('vp.subHint'), on: { click: page } }));
     };
     function paint() {
       const top = list.scrollTop;
