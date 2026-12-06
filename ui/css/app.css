@@ -1014,3 +1014,11 @@ html { scroll-behavior: smooth; }
 .vpwin__tag { font-style: normal; font-size: 11px; color: var(--amber); }
 .vpwin__mb, .vpwin__ok, .vpwin__sum { color: var(--txt2); font-size: 12px; }
 .vpwin__ok { color: var(--green); }
+.vpwin__download { margin: 0; color: var(--cyan); font: 700 12px "Red Hat Mono"; }
+.vpwin__row { cursor: default; }
+.vpwin__switch { flex: 0 0 auto; position: relative; width: 38px; height: 20px; border-radius: 10px; border: 1px solid var(--line, #3a3a5a); background: #1a1a2e; cursor: pointer; padding: 0; transition: background .15s, border-color .15s; }
+.vpwin__switch .vpwin__knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--txt2); transition: transform .15s, background .15s; }
+.vpwin__switch.is-on { background: rgba(43, 241, 254, .25); border-color: var(--cyan); }
+.vpwin__switch.is-on .vpwin__knob { transform: translateX(18px); background: var(--cyan); }
+.vpwin__switch:disabled { opacity: .5; cursor: wait; }
+.vpwin__switch:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }

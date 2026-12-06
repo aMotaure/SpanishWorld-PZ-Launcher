@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -66,6 +67,8 @@ class Api:
         self._sys: system_info.SystemInfo | None = None
         self._progress: dict = self._empty_progress()
         self._repair: dict = {"running": False, "items": [], "summary": ""}
+        self._viewpoint: dict = {"running": False, "finished": False, "ok": None, "error": None,
+                                 "done": 0, "total": 0, "mb": 0}
         self._confirmed = False
         self._cancel = False
         self._titles: dict[str, str] = {}
@@ -592,15 +595,80 @@ class Api:
     def viewpoint_state(self) -> dict:
         try:
             libs = steam.get_libraries(steam.get_steam_path())
-            return {"ok": True, "mods": viewpoint.state(libs)}
+            return {"ok": True, "mods": viewpoint.state(libs, data_dir=self._vp_base())}
         except Exception as exc:  # noqa: BLE001
             write_log("viewpoint_state: " + traceback.format_exc())
             return {"ok": False, "error": str(exc)}
 
-    def viewpoint_download(self, workshop_id: str = "") -> dict:
-        known = {m.workshop_id for m in viewpoint.CATALOG}
-        collection.open_in_steam(workshop_id if workshop_id in known else viewpoint.COLLECTION_ID)
-        return {"ok": True}
+    @staticmethod
+    def _vp_base() -> str:
+        return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "SpanishWorldLauncher")
+
+    def viewpoint_remove(self, workshop_id: str) -> dict:
+        """Quita un mod que instaló el launcher (copia local); los suscritos en Steam no se pueden quitar desde fuera."""
+        try:
+            if steam.is_game_running():
+                return {"ok": False, "error": "game_running"}
+            ids = viewpoint.remove_local(self._vp_base(), str(workshop_id))
+            current = modorder.read_current(None)
+            if any(m in current for m in ids):
+                modorder.write([m for m in current if m not in ids], BackupSession(), None, drop=ids)
+            return {"ok": True, "removed": ids}
+        except Exception as exc:  # noqa: BLE001
+            write_log("viewpoint_remove: " + traceback.format_exc())
+            return {"ok": False, "error": str(exc)}
+
+    def viewpoint_download(self, selected: list) -> dict:
+        if not isinstance(selected, list):
+            return {"ok": False, "error": "Datos no válidos."}
+        if steam.is_game_running():
+            return {"ok": False, "error": "game_running"}
+        with self._lock:
+            if self._viewpoint["running"]:
+                return {"ok": False, "error": "busy"}
+        try:
+            libs = steam.get_libraries(steam.get_steam_path())
+            mods = viewpoint.resolve([str(m) for m in selected])
+            pending = viewpoint.missing(libs, mods)
+            by_workshop = {m.workshop_id: m.mb for m in viewpoint.CATALOG if m.mod_id in mods}
+            with self._lock:
+                self._viewpoint = {"running": bool(pending), "finished": not pending, "ok": not pending,
+                                   "error": None, "done": 0, "total": len(pending),
+                                   "mb": sum(by_workshop[w] for w in pending)}
+            if pending:
+                threading.Thread(target=self._viewpoint_download_thread, args=(pending,), daemon=True).start()
+            return {"ok": True, "missing": len(pending)}
+        except Exception as exc:  # noqa: BLE001
+            write_log("viewpoint_download: " + traceback.format_exc())
+            return {"ok": False, "error": str(exc)}
+
+    def viewpoint_progress(self) -> dict:
+        with self._lock:
+            return dict(self._viewpoint)
+
+    def _viewpoint_download_thread(self, workshop_ids: list[str]) -> None:
+        base = self._vp_base()
+        os.makedirs(base, exist_ok=True)
+        download_root = tempfile.mkdtemp(prefix="viewpoint-", dir=base)
+        try:
+            executable = viewpoint.ensure_steamcmd(base)
+            viewpoint.download(executable, download_root, workshop_ids,
+                               lambda done, total: self._viewpoint_download_progress(done, total))
+            viewpoint.remember_local(base, viewpoint.install_local(download_root, workshop_ids))
+            with self._lock:
+                self._viewpoint.update({"running": False, "finished": True, "ok": True,
+                                        "done": len(workshop_ids), "error": None})
+        except Exception as exc:  # noqa: BLE001
+            code = str(exc) if str(exc).startswith("steamcmd_") else "steamcmd_failed"
+            write_log("viewpoint_download: " + traceback.format_exc())
+            with self._lock:
+                self._viewpoint.update({"running": False, "finished": True, "ok": False, "error": code})
+        finally:
+            shutil.rmtree(download_root, ignore_errors=True)
+
+    def _viewpoint_download_progress(self, done: int, total: int) -> None:
+        with self._lock:
+            self._viewpoint.update({"done": done, "total": total})
 
     def viewpoint_apply(self, selected: list) -> dict:
         try:
@@ -610,9 +678,9 @@ class Api:
                 return {"ok": False, "error": "game_running"}
             libs = steam.get_libraries(steam.get_steam_path())
             mods = viewpoint.resolve([str(m) for m in selected])
-            pending = viewpoint.missing(libs, mods)
-            if pending:
-                return {"ok": False, "error": "missing", "missing": pending}
+            pending = set(viewpoint.missing(libs, mods))
+            skipped = [m for m in mods if next(c.workshop_id for c in viewpoint.CATALOG if c.mod_id == m) in pending]
+            mods = [m for m in mods if m not in skipped]
             if mods:
                 st = account.load_settings()
                 game = st.get("game_dir")
@@ -626,7 +694,7 @@ class Api:
             dirs = {w: s.path for w, s in steam.workshop_status(libs, wids).items() if s.path}
             jars = [j for j in approvals.collect_jars(dirs, set()) if j.mod_id in mods]
             jars = approvals.prefer_local(jars, os.path.join(os.path.expanduser("~"), "Zomboid"))
-            return {"ok": True, "active": mods, "jars": self._jar_cards(approvals.undecided(jars))}
+            return {"ok": True, "active": mods, "skipped": skipped, "jars": self._jar_cards(approvals.undecided(jars))}
         except Exception as exc:  # noqa: BLE001
             write_log("viewpoint_apply: " + traceback.format_exc())
             return {"ok": False, "error": str(exc)}

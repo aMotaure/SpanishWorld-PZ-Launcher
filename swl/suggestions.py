@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import mimetypes
 import os
 import urllib.error
@@ -54,10 +55,11 @@ class Client:
             value = json.loads(raw)
             return value if isinstance(value, dict) else None
         except urllib.error.HTTPError as exc:
-            if exc.code in {403, 404}:
+            if exc.code != 429:
                 try:
-                    reason = json.loads(exc.read(4096)).get("error")
-                    if reason in {"profile_hidden", "player_not_found"}:
+                    body = json.loads(exc.read(4096))
+                    reason = body.get("error") or body.get("result")
+                    if isinstance(reason, str) and re.fullmatch(r"[\w\-]{1,40}", reason):
                         return {"error": reason}
                 except Exception:
                     pass

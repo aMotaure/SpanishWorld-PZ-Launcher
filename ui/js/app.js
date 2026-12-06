@@ -408,7 +408,17 @@
   function viewSuggestions() {
     const data = S.suggestions;
     const url = h('input', { class: 'field__input', maxlength: '240', placeholder: t('mods.url') });
-    const propose = hexButton(t('mods.propose'), 'download', async () => { const r = await call('suggestions_propose', url.value.trim()); toast(r && r.ok ? t('mods.sent') : t('mods.error'), r && r.ok ? 'ok' : 'bad'); if (r && r.ok) loadSuggestions(); }, { small: true });
+    const propose = hexButton(t('mods.propose'), 'download', async () => {
+      const me = (data && data.yo) || {};
+      if (data && !me.puede) { toast(t('mods.hours', { have: Math.floor(me.horas || 0), need: me.min_horas || 50 }), 'bad'); return; }
+      const val = url.value.trim();
+      if (!/^(?:\d+|https:\/\/steamcommunity\.com\/(?:sharedfiles|workshop)\/filedetails\/\?id=\d+(?:&\S*)?)$/.test(val)) { toast(t('mods.badUrl'), 'bad'); return; }
+      const r = await call('suggestions_propose', val);
+      if (r && r.ok) { toast(t('mods.sent'), 'ok'); url.value = ''; loadSuggestions(); return; }
+      const why = r && (r.error || r.result);
+      const key = 'mods.err.' + why;
+      toast(why && window.I18N.es[key] ? t(key) : t('mods.error') + (why ? ' (' + why + ')' : ''), 'bad');
+    }, { small: true });
     if (!data) return h('div', { class: 'mods' }, panel('', 'globe', t('mods.title'), t('mods.sub'), h('p', { class: 'note', text: t('mods.loading') })));
     if (data.error) return h('div', { class: 'mods' }, panel('', 'globe', t('mods.title'), t('mods.sub'), h('p', { class: 'note', text: t('mods.' + data.error) })));
     const yo = data.yo || {};
@@ -749,29 +759,84 @@
     const r = await call('viewpoint_state');
     if (!r || !r.ok) { toast((r && r.error) || t('err.generic'), 'bad'); return; }
     let mods = r.mods;
-    let chosen = new Set(mods.filter((m) => m.active).map((m) => m.id));
+    let busy = false;
+    let working = new Set();
     const byId = () => new Map(mods.map((m) => [m.id, m]));
     const name = (m) => (S.lang === 'en' && window.VP_EN[m.id]) || m.name;
-    const turn = (id, on) => {
-      const map = byId();
-      if (on) { chosen.add(id); map.get(id).requires.forEach((dep) => turn(dep, true)); return; }
-      chosen.delete(id);
-      mods.filter((m) => m.requires.includes(id) && chosen.has(m.id)).forEach((m) => turn(m.id, false));
+    const active = () => new Set(mods.filter((m) => m.active).map((m) => m.id));
+    const withDeps = (ids) => {
+      const map = byId(); const out = new Set();
+      const add = (id) => { if (out.has(id) || !map.has(id)) return; out.add(id); map.get(id).requires.forEach(add); };
+      ids.forEach(add); return out;
+    };
+    const withoutDependants = (set, id) => {
+      set.delete(id);
+      mods.filter((m) => m.requires.includes(id) && set.has(m.id)).forEach((m) => withoutDependants(set, m.id));
+      return set;
     };
     const box = h('div', { class: 'vpwin', role: 'dialog', 'aria-modal': 'true' });
     const list = h('div', { class: 'vpwin__list' });
     const sum = h('p', { class: 'vpwin__sum' });
-    const preset = (ids) => { chosen = new Set(); ids.forEach((id) => turn(id, true)); paint(); };
+    const status = h('p', { class: 'vpwin__download', hidden: true });
+    const refreshState = async () => { const fresh = await call('viewpoint_state'); if (fresh && fresh.ok) mods = fresh.mods; };
+    // Pone la selección: descarga lo que falte (solo lo que el jugador ha activado) y la aplica.
+    const commit = async (wanted) => {
+      if (busy) return;
+      busy = true;
+      const want = [...withDeps(wanted)];
+      const missing = mods.filter((m) => want.includes(m.id) && !m.downloaded);
+      working = new Set(missing.map((m) => m.id));
+      paint();
+      try {
+        if (missing.length) {
+          const started = await call('viewpoint_download', want);
+          if (!started || !started.ok) { toast((started && started.error) === 'game_running' ? t('vp.gameOpen') : ((started && started.error) || t('vp.downloadError')), 'bad'); return; }
+          status.hidden = false;
+          for (;;) {
+            const pr = await call('viewpoint_progress');
+            status.textContent = t('vp.downloading', { x: Math.min(pr.done + 1, pr.total), n: pr.total, mb: pr.mb });
+            if (!pr.running) {
+              if (!pr.ok) { toast(t(pr.error === 'steamcmd_download' ? 'vp.networkError' : 'vp.steamcmdError'), 'bad'); return; }
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 400));
+          }
+          status.hidden = true;
+        }
+        const res = await call('viewpoint_apply', want);
+        if (res && res.ok) { if (res.jars.length) await askJars(res.jars); }
+        else { const c = res && res.error; toast(c === 'game_running' ? t('vp.gameOpen') : c === 'no_zombiebuddy' ? t('vp.needInstall') : c || t('err.generic'), 'bad'); }
+      } finally {
+        busy = false; working = new Set(); status.hidden = true;
+        await refreshState(); paint();
+      }
+    };
+    const toggle = (m, on) => {
+      const now = active();
+      if (on) { now.add(m.id); commit(now); } else commit(withoutDependants(now, m.id));
+    };
+    const remove = async (m) => {
+      if (busy) return;
+      busy = true; paint();
+      const res = await call('viewpoint_remove', m.workshop_id);
+      busy = false;
+      if (res && res.ok) toast(t('vp.removed'), 'ok'); else toast((res && res.error) === 'game_running' ? t('vp.gameOpen') : t('err.generic'), 'bad');
+      await refreshState(); paint();
+    };
     const row = (m) => {
-      const check = h('input', { type: 'checkbox', on: { change: (e) => { turn(m.id, e.target.checked); paint(); } } });
-      check.checked = chosen.has(m.id);
-      const page = (e) => { e.preventDefault(); e.stopPropagation(); call('open_workshop', m.workshop_id); };
-      return h('label', { class: 'vpwin__row' + (chosen.has(m.id) ? ' is-on' : '') }, check,
-        h('button', { class: 'vpwin__name vpwin__page', type: 'button', title: t('vp.page'), text: name(m), on: { click: page } }),
+      const on = m.active;
+      const sw = h('button', { class: 'vpwin__switch' + (on ? ' is-on' : ''), type: 'button', role: 'switch', 'aria-checked': String(on),
+        disabled: busy, title: on ? t('vp.turnOff') : t('vp.turnOn'), on: { click: () => { window.FX.sfx.action(); toggle(m, !on); } } }, h('span', { class: 'vpwin__knob' }));
+      const state = working.has(m.id) ? h('span', { class: 'vpwin__no', text: t('vp.working') })
+        : m.downloaded ? h('span', { class: 'vpwin__ok', text: t('vp.installed') })
+        : h('span', { class: 'vpwin__no', text: t('vp.notInstalled', { mb: m.mb }) });
+      const gone = m.removable
+        ? h('button', { class: 'jarask__link', type: 'button', disabled: busy, text: t('vp.remove'), title: t('vp.removeHint'), on: { click: () => remove(m) } })
+        : m.downloaded ? h('button', { class: 'jarask__link', type: 'button', text: t('vp.removeSteam'), title: t('vp.subHint'), on: { click: () => call('open_workshop', m.workshop_id) } }) : null;
+      return h('div', { class: 'vpwin__row' + (on ? ' is-on' : '') }, sw,
+        h('button', { class: 'vpwin__name vpwin__page', type: 'button', title: t('vp.page'), text: name(m), on: { click: () => call('open_workshop', m.workshop_id) } }),
         m.partial ? h('em', { class: 'vpwin__tag', text: t('vp.partial') }) : null,
-        h('span', { class: 'vpwin__mb', text: m.mb + ' MB' }),
-        m.downloaded ? h('span', { class: 'vpwin__ok', text: t('vp.downloaded') }) : h('span', { class: 'vpwin__no', text: t('vp.notSub') }),
-        h('button', { class: 'jarask__link', type: 'button', text: t(m.downloaded ? 'vp.unsub' : 'vp.sub'), title: t('vp.subHint'), on: { click: page } }));
+        h('span', { class: 'vpwin__mb', text: m.mb + ' MB' }), state, gone);
     };
     function paint() {
       const top = list.scrollTop;
@@ -779,36 +844,21 @@
         h('h4', { text: t('vp.extras') }), ...mods.filter((m) => !m.recommended && !m.partial).map(row),
         h('h4', { text: t('vp.partialTitle') }), h('p', { class: 'note', text: t('vp.partialNote') }), ...mods.filter((m) => m.partial).map(row));
       list.scrollTop = top;
-      const picked = mods.filter((m) => chosen.has(m.id));
+      const picked = mods.filter((m) => m.active);
       const sizes = new Map(picked.map((m) => [m.workshop_id, m.mb]));
       sum.textContent = t('vp.sum', { n: picked.length, mb: [...sizes.values()].reduce((a, b) => a + b, 0) });
     }
-    const apply = async () => {
-      const res = await call('viewpoint_apply', [...chosen]);
-      if (res && res.ok) {
-        if (res.jars.length) await askJars(res.jars);
-        toast(t(res.active.length ? 'vp.saved' : 'vp.off', { n: res.active.length }), 'ok');
-        box.remove(); return;
-      }
-      const code = res && res.error;
-      if (code === 'missing') {
-        toast(t('vp.missing', { n: res.missing.length }), 'bad');
-        const fresh = await call('viewpoint_state'); if (fresh && fresh.ok) { mods = fresh.mods; paint(); }
-        return;
-      }
-      toast(code === 'game_running' ? t('vp.gameOpen') : code === 'no_zombiebuddy' ? t('vp.needInstall') : code || t('err.generic'), 'bad');
-    };
     const button = (key, fn, ghost) => h('button', { class: 'ls__btn' + (ghost ? ' ls__btn--ghost' : ''), type: 'button', text: t(key), on: { click: () => { window.FX.sfx.action(); fn(); } } });
     box.append(h('div', { class: 'vpwin__card' },
       h('h3', { text: t('vp.title') }),
       h('p', { class: 'note', text: t('vp.intro') }),
       h('div', { class: 'vpwin__presets' },
-        button('vp.pickRec', () => preset(mods.filter((m) => m.recommended).map((m) => m.id)), true),
-        button('vp.pickAll', () => preset(mods.map((m) => m.id)), true),
-        button('vp.pickNone', () => preset([]), true),
-        button('vp.collection', () => call('viewpoint_download', ''), true)),
-      list, sum,
-      h('div', { class: 'jarask__btns' }, button('vp.apply', apply), button('vp.close', () => box.remove(), true))));
+        button('vp.solo', () => commit(new Set(['Viewpoint'])), true),
+        button('vp.pickRec', () => commit(new Set(mods.filter((m) => m.recommended).map((m) => m.id))), true),
+        button('vp.pickNone', () => commit(new Set()), true),
+        button('vp.collection', () => call('open_workshop', '3827719916'), true)),
+      list, sum, status,
+      h('div', { class: 'jarask__btns' }, button('vp.close', () => box.remove(), true))));
     paint();
     document.body.append(box);
   }

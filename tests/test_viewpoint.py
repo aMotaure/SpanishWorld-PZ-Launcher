@@ -35,6 +35,26 @@ class ViewpointTests(unittest.TestCase):
             viewpoint.write([], backup, path)
             self.assertEqual(modorder.read_current(path), ["ZombieBuddy", "ModManager", "Otro"])
 
+    def test_local_mod_info_counts_as_downloaded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            local = os.path.join(tmp, "Zomboid", "mods", "QolLocal")
+            os.makedirs(local)
+            with open(os.path.join(local, "mod.info"), "w", encoding="utf-8") as f:
+                f.write("name=QOL local\nid=ProjectViewpointQOL\n")
+            self.assertNotIn("3811256204", viewpoint.missing([], ["ProjectViewpointQOL"], os.path.join(tmp, "Zomboid", "mods")))
+            row = next(m for m in viewpoint.state([], local_root=os.path.join(tmp, "Zomboid", "mods"))
+                       if m["id"] == "ProjectViewpointQOL")
+            self.assertTrue(row["downloaded"])
+
+    def test_downloaded_mod_folders_are_parsed_by_workshop_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "steamapps", "workshop", "content", "108600", "3811256204", "mods", "QolLocal")
+            os.makedirs(folder)
+            with open(os.path.join(folder, "mod.info"), "w", encoding="utf-8") as f:
+                f.write("id=ProjectViewpointQOL\n")
+            found = viewpoint.downloaded_mod_folders(tmp, ["3811256204", "missing"])
+            self.assertEqual(found, {"3811256204": [folder]})
+
     @unittest.skipUnless(os.path.isdir(STEAM), "sin mods descargados")
     def test_catalog_matches_downloaded_mods(self):
         for mod in viewpoint.CATALOG:
