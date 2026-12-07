@@ -239,7 +239,7 @@
       const identity = h('div', { class: 'av__identity' });
       const tools = h('div', { class: 'av__tools' });
       S.av = { canvas, note, poses, hint, identity, tools, view: window.Avatar.mount(canvas), key: '', player: '', pose: 'quieto', auto: false, back: false };
-      S.av.box = h('section', { class: 'av' }, canvas, identity, note, h('div', { class: 'av__bar' }, poses, tools, hint));
+      S.av.box = h('section', { class: 'av' }, canvas, note, h('div', { class: 'av__bar' }, poses, tools, hint));
     }
     const av = S.av;
     const player = f.jugador;
@@ -306,17 +306,39 @@
       h('div', { class: 'dos__bars' }, ids.map(row)));
     const block = (title, ...content) => h('section', { class: 'dos__block' }, h('h4', { text: title }), ...content);
     const chips = (list) => list && list.length ? h('div', { class: 'dos__chips' }, list.map((x) => h('span', { text: x }))) : h('p', { class: 'note', text: t('dos.later') });
+    const stage = window.Avatar ? avatarStage(f) : null;
     return h('div', { class: 'dos' },
-      h('div', { class: 'dos__hero' }, window.Avatar ? avatarStage(f) : null,
-        h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].map((k) => stat(k, f[k])))),
-      h('div', { class: 'dos__two' },
-        block(t('dos.profile'), radar(levels), h('p', { class: 'dos__sumline', text: t('dos.totals', { levels: totalLevels, maxed }) })),
-        h('div', { class: 'dos__side' },
+      stage ? S.av.identity : null,
+      h('div', { class: 'dos__hero dos__hero--tres' },
+        h('div', { class: 'dos__col' },
+          h('div', { class: 'dos__stats' }, ['zombis', 'horas_sobrevividas', 'muertes', 'distancia_km', 'tiempo_jugado_horas'].map((k) => stat(k, f[k])))),
+        stage || h('div'),
+        h('div', { class: 'dos__col' },
+          block(t('dos.profile'), radar(levels), h('p', { class: 'dos__sumline', text: t('dos.totals', { levels: totalLevels, maxed }) })),
           block(t('dos.weapon'), f.arma_favorita ? h('div', { class: 'dos__weapon' }, weaponIcon(f.arma_favorita.icono), h('p', { text: t('dos.weaponLine', { name: f.arma_favorita.nombre, kills: f.arma_favorita.bajas }) })) : h('p', { class: 'note', text: t('dos.later') })),
-          block(t('dos.traits'), chips(f.rasgos)),
-          block(t('dos.clothes'), chips(f.ropa)))),
+          h('div', { class: 'dos__more' }, [['dos.traits', f.rasgos], ['dos.clothes', f.ropa]].map(([key, list]) =>
+            h('button', { type: 'button', class: 'ghostbtn dos__morebtn', disabled: !(list && list.length), on: { click: () => { window.FX.sfx.action(); chipsWindow(f.jugador, t(key), list); } } },
+              h('span', { text: t(key) }), h('b', { text: (list || []).length })))))),
       block(t('dos.skills'), h('div', { class: 'dos__groups' }, Object.entries(SKILL_GROUPS).map(([key, ids]) => group(key, ids)),
         others.length ? group('other', others) : null)));
+  }
+
+  function chipsWindow(player, title, list) {
+    const box = h('div', { class: 'chipwin', role: 'dialog', 'aria-modal': 'true' });
+    const close = () => {
+      document.removeEventListener('keydown', onKey);
+      box.classList.add('is-closing');
+      setTimeout(() => box.remove(), 180);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    const chips = list.map((x, i) => { const c = h('span', { text: x }); c.style.animationDelay = Math.min(i * 22, 500) + 'ms'; return c; });
+    box.append(h('div', { class: 'chipwin__card' },
+      h('header', {}, h('div', {}, h('h3', { text: title }), h('p', { text: player })),
+        h('button', { type: 'button', class: 'chipwin__x', 'aria-label': t('vp.close'), text: '×', on: { click: close } })),
+      h('div', { class: 'chipwin__list' }, chips)));
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.append(box);
   }
 
   function weaponIcon(icon) {
@@ -356,7 +378,7 @@
       });
     }
     const mine = data && !data.propia ? ghostButton(t('season.myProfile'), 'user', () => search('')) : null;
-    const clothes = data && data.propia ? ghostButton(t(data.ropa_visible === false ? 'profile.clothesShow' : 'profile.clothesHide'), 'user', async () => { await call('community_clothes_visibility', data.ropa_visible === false); search(''); }) : null;
+    const clothes = data && data.propia ? ghostButton(t(data.ropa_visible === false ? 'profile.clothesShow' : 'profile.clothesHide'), 'user', async () => { await call('community_clothes_visibility', data.ropa_visible === false); if (S.av) S.av.key = ''; search(''); }) : null;
     const body = data && data.ficha ? dossier(data.ficha) : comEmpty(data && data.error ? t('profile.' + data.error) : t('mods.loading'));
     return h('div', {}, h('div', { class: 'com-bar' }, h('div', { class: 'field__box' }, input, players), ghostButton(t('community.search'), 'user', () => search(input.value.trim())), mine, clothes), body);
   }

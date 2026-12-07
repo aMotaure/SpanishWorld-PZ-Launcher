@@ -8,10 +8,12 @@ from pathlib import Path
 
 from .build import Builder
 from .icons import item_icon
+from . import names
 from .resolver import Index, media_roots
 
 class AvatarService:
     def __init__(self, cfg: dict):
+        self._traits = None
         self._cfg = cfg
         self._builder: Builder | None = None
         self._lock = threading.Lock()
@@ -52,9 +54,21 @@ class AvatarService:
         with self._lock:
             return item_icon(self._builder.index, media_roots(self._cfg), full)
 
+    def translate(self, ficha: dict) -> None:
+        """Deja la ropa y los rasgos de la ficha en español y solo con lo que interesa ver."""
+        self.prepare()
+        with self._lock:
+            if self._traits is None:
+                self._traits = names.trait_tables(media_roots(self._cfg))
+            if ficha.get("rasgos"):
+                ficha["rasgos"] = names.traits(ficha["rasgos"], self._traits)
+            worn = ficha.get("prendas") or ficha.get("ropa") or []
+            if worn:
+                ficha["ropa"] = names.clothes(worn, self._builder.index)
+
     def scene(self, ficha: dict) -> dict:
         worn = ficha.get("prendas") or ficha.get("ropa") or []
-        if not worn:
+        if not worn and not ficha.get("aspecto"):
             return {"ok": False, "error": "sin_ropa"}
         with self._lock:
             if self._builder is None:

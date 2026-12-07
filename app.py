@@ -19,6 +19,7 @@ import webview
 
 from swl import approvals
 from swl.avatar.service import AvatarService
+from swl.avatar import names
 from swl.backup import BackupSession
 from swl import (__version__, account, accountcheck, collection, config, diag, flow, gamewatch, i18n_out, launch, modorder, ram, suggestions,
                  repair, serverquery, serverstatus, steam, support, system_info, update, viewpoint, zombiebuddy)
@@ -496,6 +497,16 @@ class Api:
         if not client:
             return {"error": "no_account"}
         data = client.profile(clean(player, 48))
+        ficha = (data or {}).get("ficha")
+        if ficha and data.get("propia") and data.get("ropa_visible") is False:
+            names.hide_clothes(ficha)
+        if ficha:
+            try:
+                if self._avatar is None:
+                    self._avatar = AvatarService(self._cfg)
+                self._avatar.translate(ficha)
+            except Exception:  # noqa: BLE001
+                write_log("nombres de la ficha: " + traceback.format_exc())
         weapon = ((data or {}).get("ficha") or {}).get("arma_favorita")
         if weapon and re.fullmatch(r"\w+\.[\w\-]+", weapon.get("nombre", "")):
             try:
@@ -516,6 +527,8 @@ class Api:
         ficha = data.get("ficha")
         if not ficha:
             return {"ok": False, "error": "sin_ficha"}
+        if data.get("propia") and data.get("ropa_visible") is False:
+            names.hide_clothes(ficha)
         try:
             if self._avatar is None:
                 self._avatar = AvatarService(self._cfg)

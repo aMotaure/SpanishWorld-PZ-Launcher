@@ -10,6 +10,8 @@ from . import fbx, glb, rig, xfile
 from .resolver import Index
 
 MIRROR = rig.scaling((1.0, 1.0, -1.0))
+JOINTS = ["Bip01_Pelvis", "Bip01_Spine", "Bip01_Spine1", "Bip01_Neck", "Bip01_Head"] + [
+    f"Bip01_{side}_{part}" for side in "LR" for part in ("Clavicle", "UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot")]
 ANIMS = {"quieto": ("Bob_Idle", 0.35, True), "saludar": ("Bob_EmoteWaveHi", 0.8, False), "militar": ("Bob_EmoteSalute_Formal", 0.8, False),
          "aplaudir": ("Bob_EmoteClap", 0.8, False), "sentado": ("Bob_SitGround_Idle", 0.35, True)}
 # CharacterMask.Part del juego; 1 y 2 son grupos
@@ -50,12 +52,20 @@ class Builder:
         return math.hypot(*rig.apply(transform, center)) > 0.5
 
     @staticmethod
+    def _turned(clusters: list, offsets: dict, column) -> bool:
+        """El esqueleto del fichero está girado 180º: izquierda y derecha salen cambiadas."""
+        sided = [(rig.inverse(offsets[c["bone"]]), column(c["link"])) for c in clusters]
+        sided = [(b, l) for b, l in sided if abs(b[0][3]) > 0.05]
+        return bool(sided) and all(abs(l[0][3] + b[0][3]) < 0.03 and abs(l[2][3] - b[2][3]) < 0.03 for b, l in sided)
+
+    @staticmethod
     def _shift(clusters: list, offsets: dict, column):
         """Traslación común a todos los huesos entre el bind del cuerpo y el del fichero, o None."""
         found = []
         for c in clusters:
             bind, link = rig.inverse(offsets[c["bone"]]), column(c["link"])
-            found.append([bind[i][3] - link[i][3] for i in range(3)])
+            # El esqueleto del fichero va en espejo en Z respecto al del cuerpo.
+            found.append([bind[0][3] - link[0][3], bind[1][3] - link[1][3], -bind[2][3] - link[2][3]])
         same = sum(all(abs(d[i] - found[0][i]) < 0.03 for i in range(3)) for d in found)
         return found[0] if same >= 0.8 * len(found) and math.hypot(*found[0]) > 0.1 else None
 
@@ -116,7 +126,9 @@ class Builder:
                         shift = self._shift(clusters, offsets, column)
                         here = math.hypot(*(link[i][3] for i in range(3)))
                         body = math.hypot(*(bind[i][3] for i in range(3)))
-                        if shift:
+                        if self._turned(clusters, offsets, column):
+                            m = rig.mul(rig.scaling([-1.0, 1.0, -1.0]), m)
+                        elif shift:
                             # El esqueleto del fichero está desplazado respecto al del cuerpo.
                             m = rig.mul(rig.translation(shift), m)
                         elif here > 1e-6 and body > 1e-6 and not 0.125 < body / here < 8.0:
@@ -154,11 +166,18 @@ class Builder:
                 vertices = [rig.apply(local, v) for v in vertices]
             fallback = slot(bone, body_space) if bone else slot("", False)
             bones = []
-            for found in influences:
+            joints = [] if bone or local is not None else [
+                (rig.inverse(offsets[name]), name) for name in JOINTS if name in offsets]
+            for number, found in enumerate(influences):
                 best = sorted(found, reverse=True)[:4]
                 total = sum(w for w, _ in best)
                 if total <= 1e-6:
-                    best, total = [(1.0, fallback)], 1.0
+                    # Un vértice sin hueso se quedaría flotando al moverse el cuerpo: sigue al más cercano.
+                    if joints:
+                        near = min(joints, key=lambda j: math.dist(vertices[number], [j[0][a][3] for a in range(3)]))[1]
+                        best, total = [(1.0, slot(near, True))], 1.0
+                    else:
+                        best, total = [(1.0, fallback)], 1.0
                 best += [(0.0, 0)] * (4 - len(best))
                 bones.append(([i for _, i in best], [round(w / total, 3) for w, _ in best]))
             yield vertices, mesh["corners"], bones
@@ -356,7 +375,7 @@ class Builder:
             entry = entry if isinstance(entry, dict) else {"id": entry}
             label = entry.get("id") or entry.get("n") or ""
             # No hay armas en el visor: las vainas cuentan como ropa puesta y se verían solas.
-            if label in seen or "saya" in label.lower() or "scabbard" in label.lower() or "thorn_heavyshoulderpads" in label.lower():
+            if label in seen or "saya" in label.lower() or "scabbard" in label.lower():
                 continue
             seen.add(label)
             item = self.index.resolve(label, female)
