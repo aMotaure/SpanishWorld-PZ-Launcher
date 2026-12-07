@@ -341,11 +341,24 @@
     const input = h('input', { class: 'field__input', maxlength: '48', placeholder: t('community.searchHint'), value: (data && data.ficha && data.ficha.jugador) || own });
     const search = async (name) => { S.profile = await call('community_profile', name); render(); };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(input.value.trim()); });
-    const toggle = data && data.propia ? ghostButton(data.visible ? t('profile.hide') : t('profile.show'), 'shield', async () => { await call('community_visibility', !data.visible); search(''); }) : null;
+    input.setAttribute('list', 'sw-players');
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('change', () => { if ((S.players || []).includes(input.value)) search(input.value); });
+    const players = h('datalist', { id: 'sw-players' }, (S.players || []).map((n) => h('option', { value: n })));
+    if (!S.players) {
+      S.players = [];
+      call('community_ranking').then((r) => {
+        const names = new Set();
+        Object.values((r && r.categorias) || {}).forEach((c) => (c.top || []).forEach((x) => names.add(x.jugador)));
+        if (!names.size) { S.players = null; return; }
+        S.players = [...names].sort((a, b) => a.localeCompare(b));
+        players.replaceChildren(...S.players.map((n) => h('option', { value: n })));
+      });
+    }
     const mine = data && !data.propia ? ghostButton(t('season.myProfile'), 'user', () => search('')) : null;
     const clothes = data && data.propia ? ghostButton(t(data.ropa_visible === false ? 'profile.clothesShow' : 'profile.clothesHide'), 'user', async () => { await call('community_clothes_visibility', data.ropa_visible === false); search(''); }) : null;
     const body = data && data.ficha ? dossier(data.ficha) : comEmpty(data && data.error ? t('profile.' + data.error) : t('mods.loading'));
-    return h('div', {}, h('div', { class: 'com-bar' }, h('div', { class: 'field__box' }, input), ghostButton(t('community.search'), 'user', () => search(input.value.trim())), mine, clothes, toggle), body);
+    return h('div', {}, h('div', { class: 'com-bar' }, h('div', { class: 'field__box' }, input, players), ghostButton(t('community.search'), 'user', () => search(input.value.trim())), mine, clothes), body);
   }
 
   function viewRules() {
