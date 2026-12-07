@@ -62,7 +62,14 @@ def merged(server_mods: list[str], current: list[str], drop: list[str] = ()) -> 
     salvo los de `drop` (incompatibles con el servidor)."""
     mods = normalize(server_mods)
     extra = [m for m in normalize(current) if m not in set(mods) and m not in set(drop)]
-    return mods + extra
+    return viewpoint_first(mods + extra)
+
+
+def viewpoint_first(mods: list[str]) -> list[str]:
+    """Con Viewpoint, ZombieBuddy va primero y Viewpoint justo detrás (si no, hay coches y objetos que no se ven)."""
+    if "Viewpoint" not in mods:
+        return mods
+    return ["ZombieBuddy", "Viewpoint"] + [m for m in mods if m not in ("ZombieBuddy", "Viewpoint")]
 
 
 def local_mod_dirs() -> list[str]:
@@ -133,6 +140,18 @@ def write(server_mods: list[str], backup: BackupSession, path: str | None = None
     os.makedirs(os.path.dirname(path), exist_ok=True)
     backup.save(path)
     atomic_write(path, render(mods).encode("utf-8"))
+    return True
+
+
+def fix_viewpoint_order(backup: BackupSession, path: str | None = None) -> bool:
+    """Recoloca Viewpoint en la lista que ya tiene el jugador, sin quitar ni añadir mods suyos. True si cambia."""
+    path = path or default_txt_path()
+    current = read_current(path)
+    fixed = viewpoint_first(current)
+    if fixed == current:
+        return False
+    backup.save(path)
+    atomic_write(path, render(fixed).encode("utf-8"))
     return True
 
 

@@ -24,6 +24,22 @@ class ViewpointTests(unittest.TestCase):
     def test_nothing_needs_the_server_to_define_items(self):
         self.assertNotIn("CamRecorder", [m.mod_id for m in viewpoint.CATALOG])
 
+    def test_viewpoint_goes_right_after_zombiebuddy(self):
+        order = modorder.merged(["ModManager", "ZombieBuddy", "KI5"], ["Otro", "DGVWindows3D", "Viewpoint"])
+        self.assertEqual(order[:2], ["ZombieBuddy", "Viewpoint"])
+        self.assertEqual(sorted(order), sorted(["ZombieBuddy", "Viewpoint", "ModManager", "KI5", "Otro", "DGVWindows3D"]))
+        self.assertEqual(modorder.merged(["ModManager", "ZombieBuddy"], []), ["ModManager", "ZombieBuddy"])
+
+    def test_fix_order_of_existing_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "default.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(modorder.render(["ZombieBuddy", "Otro", "Viewpoint"]))
+            backup = BackupSession(os.path.join(tmp, "bk"))
+            self.assertTrue(modorder.fix_viewpoint_order(backup, path))
+            self.assertEqual(modorder.read_current(path), ["ZombieBuddy", "Viewpoint", "Otro"])
+            self.assertFalse(modorder.fix_viewpoint_order(backup, path))
+
     def test_write_keeps_other_mods(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "default.txt")
@@ -31,7 +47,7 @@ class ViewpointTests(unittest.TestCase):
                 f.write(modorder.render(["ZombieBuddy", "ModManager", "vpfix", "Otro"]))
             backup = BackupSession(os.path.join(tmp, "bk"))
             viewpoint.write(viewpoint.resolve(["DGVWindows3D"]), backup, path)
-            self.assertEqual(modorder.read_current(path), ["ZombieBuddy", "ModManager", "Otro", "Viewpoint", "DGVWindows3D"])
+            self.assertEqual(modorder.read_current(path), ["ZombieBuddy", "Viewpoint", "ModManager", "Otro", "DGVWindows3D"])
             viewpoint.write([], backup, path)
             self.assertEqual(modorder.read_current(path), ["ZombieBuddy", "ModManager", "Otro"])
 

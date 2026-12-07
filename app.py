@@ -134,6 +134,8 @@ class Api:
             if self._menu is None:
                 self._menu = modorder.plan_menu(self._cfg["server_mods"], self._cfg, libs)[:2]
             menu, drop = self._menu
+            if not steam.is_game_running():
+                modorder.fix_viewpoint_order(BackupSession())
             cur = modorder.read_current()
             return cur == modorder.merged(menu, cur, drop)
         except Exception:  # noqa: BLE001
@@ -834,6 +836,10 @@ class Api:
             return error
         if self._jars_to_ask():
             return "jar_approval"  # Steam acaba de traer un jar nuevo: se pregunta antes de abrir el juego
+        try:
+            modorder.fix_viewpoint_order(BackupSession())
+        except OSError:
+            write_log("orden de Viewpoint: " + traceback.format_exc())
         launch.play(steam_path)
         write_log("play: lanzado")
         return None
