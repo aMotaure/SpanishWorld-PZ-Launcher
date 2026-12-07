@@ -1332,7 +1332,7 @@
         if (chosen.kind === 'crash') { await call('dismiss_crash'); S.data.crash = null; } else S.dismissedNotice = signature;
         bar.remove();
       } } }));
-    if (old) old.replaceWith(bar); else $('app').append(bar);
+    if (old) { bar.style.animation = 'none'; old.replaceWith(bar); } else $('app').append(bar);
   }
 
   /* aviso de actualizacion descargada (el motor ya ha verificado la firma) */
@@ -1346,7 +1346,7 @@
         const r = await call('apply_update');
         if (!r || !r.ok) toast(r && r.error === 'busy' ? t('upd.busy') : t('err.generic'), 'bad');
       } } }));
-    if (old) old.replaceWith(bar); else $('app').append(bar);
+    if (old) { bar.style.animation = 'none'; old.replaceWith(bar); } else $('app').append(bar);
   }
 
   /* la descarga va en segundo plano: se pregunta cada 5 s (hasta 3 min) para avisar en cuanto este lista */
@@ -1421,9 +1421,11 @@
       h('button', { type: 'button', class: 'news__item news__item--link', on: { click: () => call('open_url', d.links[k]) } },
         h('b', { text: t('news.follow') }), h('span', { text: k.charAt(0).toUpperCase() + k.slice(1) })));
     const items = (S.news && S.news.items) || [];
-    bar.replaceChildren(...(items.length ? items.slice(0, 4).map((n) => h('button', { type: 'button', class: 'news__item', title: n.titulo, on: { click: () => call('open_url', n.url) } },
+    const key = JSON.stringify([S.lang, items.slice(0, 4).map((n) => [n.titulo, n.url]), d.links]);
+    if (bar.dataset.key !== key) bar.replaceChildren(...(items.length ? items.slice(0, 4).map((n) => h('button', { type: 'button', class: 'news__item', title: n.titulo, on: { click: () => call('open_url', n.url) } },
       n.imagen ? h('img', { src: n.imagen, alt: '' }) : null,
       h('span', { class: 'news__txt' }, h('b', { text: n.red === 'youtube' ? 'YouTube' : t('news.notice') }), h('span', { text: n.titulo })))) : social()));
+    bar.dataset.key = key;
     if (d.community_available && d.has_account && (!S.newsAt || Date.now() - S.newsAt > 900000)) {
       S.newsAt = Date.now();
       call('community_news').then((r) => { if (r && r.items && r.items.length) { S.news = r; newsStrip(d); } });
@@ -1445,8 +1447,11 @@
     newsStrip(d);
     const v = $('view');
     const views = { home: viewHome, install: viewInstall, account: viewAccount, community: viewCommunity, repair: viewRepair, support: viewSupport, server: viewServer, wiki: viewWiki };
+    const tab = S.view === 'community' ? S.view + ':' + S.communitySection : S.view;
+    v.classList.toggle('is-same', v.dataset.tab === tab);
     v.replaceChildren(views[S.view](d));
     v.dataset.view = S.view;
+    v.dataset.tab = tab;
     applyBars();
     fitHex();
   }

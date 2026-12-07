@@ -923,6 +923,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 /* Vista fade-in al cambiar de tab */
 .view > * { animation: viewIn .3s ease-out; }
+.view.is-same > *, .view.is-same .board .rank-list li, .view.is-same .welcome { animation: none; }
 @keyframes viewIn { from { opacity: 0; transform: translateY(4px); } }
 
 /* is-me en ranking: glow pulsante */
