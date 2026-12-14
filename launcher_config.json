@@ -284,7 +284,6 @@
     "CleanUI",
     "Mad Crafter",
     "VanillaCameraExpansion",
-    "CorpseProxyLab",
     "SWCinematics",
     "SWEventos",
     "SW_TileRemover",
@@ -363,7 +362,7 @@
     "tiktok": "https://www.tiktok.com/@spanishworldserver"
   },
   "remote_config_url": "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Launcher/main/launcher_config.json",
-  "sequence": 11,
+  "sequence": 12,
   "approved_jars": {
     "VanillaCameraExpansion": {
       "workshop_id": "3817699144",
@@ -375,12 +374,6 @@
       "workshop_id": "3828269269",
       "sha256": [
         "4138ccbc36692b96b4775763d04537a5020eeef9f34d35b2d20531350765ce1f"
-      ]
-    },
-    "CorpseProxyLab": {
-      "workshop_id": "3834741758",
-      "sha256": [
-        "8fbed769532c9aaf8aa89d8c0b75e3b7b799da024c58b1fbf726b0fa60badd18"
       ]
     },
     "SW_AnimCompress": {
@@ -433,7 +426,7 @@
       ]
     }
   },
-  "signed_at": "2026-12-14T14:40:40Z",
+  "signed_at": "2026-12-14T19:28:44Z",
   "order_rules": {
     "chains": [
       [
