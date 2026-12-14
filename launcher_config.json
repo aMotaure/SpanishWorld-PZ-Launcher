@@ -144,7 +144,6 @@
     "AnotherVehicleClaimSystemAddonContainersAccess",
     "AnotherVehicleClaimSystemCraft",
     "ClaimedVehicleSalvageProtection",
-    "burritoDoorLock",
     "burritoObjects",
     "cajasdefaccion",
     "Tazos3d",
@@ -364,7 +363,7 @@
     "tiktok": "https://www.tiktok.com/@spanishworldserver"
   },
   "remote_config_url": "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Launcher/main/launcher_config.json",
-  "sequence": 10,
+  "sequence": 11,
   "approved_jars": {
     "VanillaCameraExpansion": {
       "workshop_id": "3817699144",
@@ -434,7 +433,7 @@
       ]
     }
   },
-  "signed_at": "2026-12-05T17:39:23Z",
+  "signed_at": "2026-12-14T14:40:40Z",
   "order_rules": {
     "chains": [
       [
