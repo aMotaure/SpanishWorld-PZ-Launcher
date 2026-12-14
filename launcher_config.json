@@ -191,7 +191,7 @@
     "KATTAJ1_ClothesCore",
     "KATTAJ1_Military",
     "CommonwealthArmorB42",
-    "[J&G] T.H.O.R.N. Uniform!",
+    "JnG_THORN_Uniform",
     "ZombieHunterBackpackB42",
     "KuromiBackpack",
     "UndeadSuvivor",
@@ -362,7 +362,7 @@
     "tiktok": "https://www.tiktok.com/@spanishworldserver"
   },
   "remote_config_url": "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Launcher/main/launcher_config.json",
-  "sequence": 12,
+  "sequence": 13,
   "approved_jars": {
     "VanillaCameraExpansion": {
       "workshop_id": "3817699144",
@@ -426,7 +426,7 @@
       ]
     }
   },
-  "signed_at": "2026-12-14T19:28:44Z",
+  "signed_at": "2026-12-14T23:50:43Z",
   "order_rules": {
     "chains": [
       [
