@@ -1,7 +1,7 @@
 """Arrancar el juego a traves de Steam y entrar directo al servidor.
 
 La entrada directa la hace el mod SW_AutologinLauncher (pack Nucleo): el launcher deja en
-Zomboid/Lua/SWLauncher_connect.txt un aviso de UN SOLO USO que caduca a los 15 minutos, con el
+Zomboid/mod_storage/sw_autologinlauncher/ (antes de 42.23, Zomboid/Lua/) un aviso de UN SOLO USO que caduca a los 15 minutos, con el
 servidor y la cuenta de ESTE jugador; el mod lo lee en el menu principal, lo vacia y conecta.
 Sin +connect: esa ruta abre la ventana de usuario y contrasena del juego.
 """
@@ -19,6 +19,11 @@ AUTOLOGIN_MOD = "SW_AutologinLauncher"
 
 
 def ticket_path() -> str:
+    """42.23: getFileReader de un mod lee de Zomboid/mod_storage/<id en minusculas>/."""
+    return os.path.join(os.path.expanduser("~"), "Zomboid", "mod_storage", AUTOLOGIN_MOD.lower(), TICKET_NAME)
+
+
+def legacy_ticket_path() -> str:
     return os.path.join(os.path.expanduser("~"), "Zomboid", "Lua", TICKET_NAME)
 
 
@@ -27,26 +32,26 @@ def _clean(v: object) -> str:
 
 
 def write_ticket(name: str, host: str, port: int, user: str, pwd_hash: str, server_password: str = "") -> str:
-    path = ticket_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
     lines = ["v=1", f"issued={int(time.time() * 1000)}", f"name={_clean(name)}", f"host={_clean(host)}",
              f"port={int(port)}", f"user={_clean(user)}", f"hash={_clean(pwd_hash)}",
              f"spass={_clean(server_password)}"]
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(lines) + "\n")
-    os.replace(tmp, path)
-    return path
+    for path in (legacy_ticket_path(), ticket_path()):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
+        os.replace(tmp, path)
+    return ticket_path()
 
 
 def wipe_ticket() -> None:
-    try:
-        path = ticket_path()
-        if os.path.isfile(path) and os.path.getsize(path) > 0:
-            with open(path, "w", encoding="utf-8"):
-                pass
-    except OSError:
-        pass
+    for path in (legacy_ticket_path(), ticket_path()):
+        try:
+            if os.path.isfile(path) and os.path.getsize(path) > 0:
+                with open(path, "w", encoding="utf-8"):
+                    pass
+        except OSError:
+            pass
 
 
 def wipe_ticket_later(seconds: int = TICKET_TTL_S) -> None:
