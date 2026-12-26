@@ -85,6 +85,22 @@ def prefer_local(jars: list[JarEntry], zomboid_dir: str) -> list[JarEntry]:
     return [j for j in jars if j.mod_id not in over] + mine
 
 
+def active_jars(libs: list[str], active: list[str], known: list[JarEntry], zomboid_dir: str) -> list[JarEntry]:
+    """Jar de los mods activados que no están en la colección (primera persona y extras del jugador)."""
+    wanted = set(active) - {j.mod_id for j in known} - {"ZombieBuddy"}
+    if not wanted:
+        return []
+    dirs = {}
+    for lib in libs:
+        content = os.path.join(lib, "steamapps", "workshop", "content", "108600")
+        if os.path.isdir(content):
+            dirs.update({w: os.path.join(content, w) for w in os.listdir(content)})
+    local = [replace(j, workshop_id="") for j in collect_jars({"local": zomboid_dir}, set())]
+    over = {j.mod_id for j in local}
+    found = [j for j in collect_jars(dirs, set()) if j.mod_id not in over] + local
+    return [j for j in found if j.mod_id in wanted]
+
+
 def _load(path: str) -> dict:
     if not os.path.isfile(path):
         return {"formatVersion": 2, "mods": []}

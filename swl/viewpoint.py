@@ -207,6 +207,12 @@ def local_workshop(data_dir: str, local_root: str | None = None, check: bool = T
             if isinstance(f, list) and f and all((root / n / "mod.info").is_file() for n in f)}
 
 
+def only_needed(jars: list, server: set[str], active: list[str]) -> list:
+    """Los mods de primera persona que no pide el servidor solo se preguntan a quien los tiene activados."""
+    skip = set(_BY_ID) - server - set(active)
+    return [j for j in jars if j.mod_id not in skip]
+
+
 def write(mod_ids: list[str], backup: BackupSession, path: str | None = None) -> None:
     """Deja en default.txt exactamente estos mods del catálogo; el resto de la lista no se toca."""
     current = modorder.read_current(path)

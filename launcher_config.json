@@ -46,6 +46,7 @@
     "SW_MinuteSpread",
     "ZombieBuddy",
     "SW_RoomGuard",
+    "SW_ZombieDirGuard",
     "SW_NetPacketFix",
     "SW_AnimCompress",
     "SW_SafeEntry",
@@ -150,6 +151,7 @@
     "PuffinsRetroRelics",
     "PuffinsPosters",
     "Mannequins2B42",
+    "SW_MannequinFix",
     "TTRPPosesB42",
     "DrugsOf93",
     "GydeTraitMags",
@@ -282,7 +284,7 @@
     "SW_SpawnFallasLake",
     "ETO_B",
     "CleanUI",
-    "Mad Crafter",
+    "MadCrafter",
     "VanillaCameraExpansion",
     "SWCinematics",
     "SWEventos",
@@ -353,7 +355,12 @@
     "TombBodyCompatBootsExp",
     "TombBodyCompatBootsExpVanilla",
     "TombGothHair",
-    "TombGothMakeup"
+    "TombGothMakeup",
+    "ViewDoctor",
+    "ButtstrokeCombined",
+    "ViewpointAdvancedMovementServer",
+    "KaifanLe",
+    "KaifanGuestAnimation"
   ],
   "links": {
     "discord": "https://discord.gg/XVmdp2uetP",
@@ -362,12 +369,30 @@
     "tiktok": "https://www.tiktok.com/@spanishworldserver"
   },
   "remote_config_url": "https://raw.githubusercontent.com/aMotaure/SpanishWorld-PZ-Launcher/main/launcher_config.json",
-  "sequence": 13,
+  "sequence": 14,
   "approved_jars": {
+    "ViewpointAdvancedMovement": {
+      "workshop_id": "3812702301",
+      "sha256": [
+        "a7a704ab5b2220e8cabecc518adb6034b3cba3dcba04163e886034ba176e44b0"
+      ]
+    },
+    "ViewpointAdvancedMovementServer": {
+      "workshop_id": "3812702301",
+      "sha256": [
+        "944afa02f42306efabb115f3775530c18085e4ef9c3a64fb511ac8f870202608"
+      ]
+    },
+    "ViewpointClassicCamera": {
+      "workshop_id": "3812702301",
+      "sha256": [
+        "cf405a9081f99f8b55eccaf106bd3811824aef99a707752f74151d7197117931"
+      ]
+    },
     "VanillaCameraExpansion": {
       "workshop_id": "3817699144",
       "sha256": [
-        "3edf64147b1f7e49fe15f6324cd43ebd32d7bd61776a1e74346e98bbaaf6ee72"
+        "39111ff07dc7ce1666797fde2eb4421e97705c915d23171ad9f16ce59dd807e1"
       ]
     },
     "SpanishWorldScreen": {
@@ -379,14 +404,13 @@
     "SW_AnimCompress": {
       "workshop_id": "3834741758",
       "sha256": [
-        "b5103b6faa6c945b6373d81287800d985c3fe841ea4bde81bda71bd513717ea5",
         "e6f1652c898da0994d077e1cd197be5e67dcfcbad68c9a1b7d23728ebe3d75fe"
       ]
     },
     "SW_MemoriaCliente": {
       "workshop_id": "3834741758",
       "sha256": [
-        "941bf6881d1e274c53d156309ee4c9068b2af07cac98f0aa6fdce434b9f42e63"
+        "98a775deb697d228b022cbc334b57c851f3c7b5e5aa1a1288ef10f0b08294c03"
       ]
     },
     "SW_NetPacketFix": {
@@ -407,6 +431,18 @@
         "7834418fdfa20a8715e482301aadcef2bf33da3b361ce8584a7adbdcd279dcaa"
       ]
     },
+    "SW_SafeEntry": {
+      "workshop_id": "3834741758",
+      "sha256": [
+        "84b23b6fc904495ae27cafb7d38087849576d196c4d90a6995dd8622c09523e1"
+      ]
+    },
+    "SW_ZombieDirGuard": {
+      "workshop_id": "3834741758",
+      "sha256": [
+        "fdc3e03bb9b5f30fa7a93bca06147916bb2ab24a8fbc0d778d10dcbb66d2e57b"
+      ]
+    },
     "ZomboidMobile": {
       "workshop_id": "3834741758",
       "sha256": [
@@ -419,14 +455,20 @@
         "133e66eb9a7beb4a86a58dd0881ee2bdf71e44259dcdcfc16665225a7db11d20"
       ]
     },
-    "SW_SafeEntry": {
-      "workshop_id": "3834741758",
+    "ViewDoctor": {
+      "workshop_id": "3838091936",
       "sha256": [
-        "84b23b6fc904495ae27cafb7d38087849576d196c4d90a6995dd8622c09523e1"
+        "1f9f908b02748207f9abb13e91472180ea2fceee5213f70b6d64f5e60f846530"
+      ]
+    },
+    "KaifanGuestAnimation": {
+      "workshop_id": "3860359088",
+      "sha256": [
+        "a125e0f013e8b340b9c0f3fd91a2f19d68585b89479983303ea6f64c223d61ed"
       ]
     }
   },
-  "signed_at": "2026-12-14T23:50:43Z",
+  "signed_at": "2026-12-26T01:57:37Z",
   "order_rules": {
     "chains": [
       [

@@ -564,7 +564,11 @@ class Api:
         ids = collection.items(self._cfg["collection_id"])
         dirs = {w: s.path for w, s in steam.workshop_status(libs, ids).items() if s.path}
         jars = approvals.collect_jars(dirs, set(self._cfg["zombiebuddy"]["workshop_ids"]))
-        return approvals.prefer_local(jars, os.path.join(os.path.expanduser("~"), "Zomboid"))
+        zomboid = os.path.join(os.path.expanduser("~"), "Zomboid")
+        active = modorder.read_current()
+        server = {m.lstrip("\\") for m in self._cfg.get("server_mods", [])}
+        jars = viewpoint.only_needed(approvals.prefer_local(jars, zomboid), server, active)
+        return jars + approvals.active_jars(libs, active, jars, zomboid)
 
     def _jar_cards(self, jars: list[approvals.JarEntry]) -> list[dict]:
         self._pending_jars = {j.jar_hash: j for j in jars}
